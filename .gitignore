@@ -1,0 +1,45 @@
+# ─── Agro Hawk · .gitignore ──────────────────────────────────────────────────
+
+# Variables de entorno — NUNCA subir al repositorio
+# Contienen credenciales de Supabase y claves privadas
+backend/.env
+.env
+
+# Dependencias — se instalan con npm install
+backend/node_modules/
+node_modules/
+
+# Modelo entrenado — pesa varios GB
+ai-model/modelo/
+ai-model/runs/
+ai-model/plant_village/
+ai-model/dataset_yolo/
+
+# Archivos de Python compilados
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Entornos virtuales de Python
+venv/
+env/
+.venv/
+
+# Logs
+*.log
+logs/
+
+# Archivos del sistema operativo
+.DS_Store           # Mac
+Thumbs.db           # Windows
+desktop.ini         # Windows
+
+# VS Code — configuración personal (no del proyecto)
+.vscode/settings.json
+.vscode/launch.json
+
+# Archivos temporales
+*.tmp
+*.temp

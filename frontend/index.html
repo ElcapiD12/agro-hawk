@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agro Hawk — Sistema de Monitoreo Agrícola</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- Supabase CDN — debe cargarse ANTES que cualquier script nuestro
+       porque app.js usa el objeto global supabase que este script expone.
+       La version 2.x expone window.supabase con el metodo createClient. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+
+  <!-- PANTALLA DE LOGIN -->
+  <div id="screen-login" class="screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <span class="logo-icon">⬡</span>
+        <h1>AGRO HAWK</h1>
+        <p>Sistema de Monitoreo Agrícola</p>
+      </div>
+      <div class="login-form">
+        <input type="email"    id="login-email"    placeholder="Correo electrónico" class="input" />
+        <input type="password" id="login-password" placeholder="Contraseña"         class="input" />
+        <button id="btn-login" class="btn btn-primary">Ingresar</button>
+        <p id="login-error" class="error-msg hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD PRINCIPAL -->
+  <div id="screen-dashboard" class="screen hidden">
+
+    <!-- BARRA LATERAL -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <span class="logo-icon">⬡</span>
+        <span class="logo-text">AGRO<br>HAWK</span>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="monitor">
+          <span class="nav-icon">◈</span><span>Monitor</span>
+        </button>
+        <button class="nav-item" data-view="sensores">
+          <span class="nav-icon">◉</span><span>Sensores</span>
+        </button>
+        <button class="nav-item" data-view="reportes">
+          <span class="nav-icon">◧</span><span>Reportes</span>
+        </button>
+        <button class="nav-item admin-only hidden" data-view="zonas">
+          <span class="nav-icon">◫</span><span>Zonas</span>
+        </button>
+      </nav>
+      <div class="sidebar-user">
+        <div class="user-avatar" id="user-avatar">--</div>
+        <div class="user-info">
+          <span id="user-nombre">Cargando...</span>
+          <span id="user-rol" class="user-rol">--</span>
+        </div>
+        <button id="btn-logout" class="btn-logout" title="Cerrar sesión">⏻</button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+
+      <!-- VISTA: MONITOR EN VIVO -->
+      <section id="view-monitor" class="view active">
+        <div class="view-header">
+          <div>
+            <h2 class="view-title">Monitor en Vivo</h2>
+            <div class="ws-status" id="ws-status">
+              <span class="ws-dot"></span>
+              <span id="ws-label">Desconectado</span>
+            </div>
+          </div>
+          <div class="flight-controls">
+            <select id="select-zona" class="input input-sm">
+              <option value="">Seleccionar zona...</option>
+            </select>
+            <button id="btn-iniciar-vuelo"    class="btn btn-success">▶ Iniciar Vuelo</button>
+            <button id="btn-finalizar-vuelo"  class="btn btn-danger hidden">■ Finalizar</button>
+            <button id="btn-abortar-vuelo"    class="btn btn-warn hidden">⚠ Abortar</button>
+          </div>
+        </div>
+
+        <div class="monitor-grid">
+          <div class="video-container">
+            <div class="video-label">Fuente: <span id="video-source">--</span></div>
+            <img id="video-feed" src="" alt="Stream del dron" />
+            <canvas id="detection-canvas"></canvas>
+            <div id="video-placeholder" class="video-placeholder">
+              <span>⬡</span>
+              <p>Inicia un vuelo para ver el stream</p>
+            </div>
+          </div>
+
+          <div class="side-panel">
+            <div class="panel-card" id="card-vuelo-activo">
+              <h3 class="card-title">Vuelo Activo</h3>
+              <div id="vuelo-info"><p class="no-data">Sin vuelo activo</p></div>
+            </div>
+
+            <div class="panel-card">
+              <h3 class="card-title">
+                Detecciones
+                <span class="badge" id="badge-detecciones">0</span>
+              </h3>
+              <div id="lista-detecciones" class="detection-list">
+                <p class="no-data">Sin detecciones</p>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <h3 class="card-title">Condiciones de Campo</h3>
+              <div class="sensors-grid" id="sensors-realtime">
+                <div class="sensor-item">
+                  <span class="sensor-label">Temperatura</span>
+                  <span class="sensor-value" id="s-temp">--°C</span>
+                </div>
+                <div class="sensor-item">
+                  <span class="sensor-label">Hum. Aire</span>
+                  <span class="sensor-value" id="s-hum-aire">--%</span>
+                </div>
+                <div class="sensor-item">
+                  <span class="sensor-label">Hum. Suelo</span>
+                  <span class="sensor-value" id="s-hum-suelo">--%</span>
+                </div>
+                <div class="sensor-item">
+                  <span class="sensor-label">Viento</span>
+                  <span class="sensor-value" id="s-viento">-- km/h</span>
+                </div>
+                <div class="sensor-item">
+                  <span class="sensor-label">Lluvia</span>
+                  <span class="sensor-value" id="s-lluvia">--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: SENSORES -->
+      <section id="view-sensores" class="view hidden">
+        <div class="view-header">
+          <h2 class="view-title">Historial de Sensores</h2>
+        </div>
+        <div id="sensores-content">
+          <p class="no-data centered">Selecciona un vuelo para ver su historial.</p>
+        </div>
+      </section>
+
+      <!-- VISTA: REPORTES -->
+      <section id="view-reportes" class="view hidden">
+        <div class="view-header">
+          <h2 class="view-title">Reportes</h2>
+          <button id="btn-cargar-reportes" class="btn btn-primary">↻ Actualizar</button>
+        </div>
+        <div id="reportes-lista" class="reportes-grid">
+          <p class="no-data centered">Cargando reportes...</p>
+        </div>
+      </section>
+
+      <!-- VISTA: ZONAS (solo admin) -->
+      <section id="view-zonas" class="view hidden">
+        <div class="view-header">
+          <h2 class="view-title">Gestión de Zonas</h2>
+        </div>
+        <div class="panel-card form-card">
+          <h3 class="card-title">Nueva Zona</h3>
+          <div class="form-row">
+            <input type="text"   id="zona-nombre"    placeholder="Nombre de la zona" class="input" />
+            <select id="zona-crop" class="input">
+              <option value="fresa">Fresa</option>
+              <option value="tomate">Tomate</option>
+            </select>
+            <input type="number" id="zona-hectareas" placeholder="Hectáreas" class="input input-sm" />
+            <button id="btn-crear-zona" class="btn btn-primary">+ Crear</button>
+          </div>
+        </div>
+        <div id="zonas-lista" class="zonas-grid">
+          <p class="no-data centered">Cargando zonas...</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Variables de configuracion globales
+       Estas variables las leen app.js y api.js.
+       En produccion estos valores vendrian de un archivo .env del servidor,
+       pero para el frontend van aqui porque el navegador no tiene acceso a .env.
+       SUPABASE_ANON_KEY es publica y segura de exponer — no confundir con la service key. -->
+  <script>
+    window.SUPABASE_URL      = "https://nohnwictlzmryomwzmqp.supabase.co";
+    window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5vaG53aWN0bHptcnlvbXd6bXFwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwMDAwNzAsImV4cCI6MjA5NTU3NjA3MH0.7lt70kDqykfdeGuMkFecaBA37Vq-I-zgZxhWYZfnNl0";
+    window.BACKEND_URL       = "http://localhost:3000";
+   
+  </script>
+
+  <script src="js/api.js"></script>
+  <script src="js/websocket.js"></script>
+  <script src="js/videoFeed.js"></script>
+  <script src="js/sensorPanel.js"></script>
+  <script src="js/detectionOverlay.js"></script>
+  <script src="js/reportModule.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

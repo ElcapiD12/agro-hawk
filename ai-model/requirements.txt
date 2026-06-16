@@ -1,0 +1,26 @@
+# ─── Agro Hawk · Dependencias Python ─────────────────────────────────────────
+#
+# Instalar con:
+#   pip install -r requirements.txt
+#
+# Si usas una PC sin GPU, PyTorch corre en CPU — más lento pero funciona.
+# Para GPU (NVIDIA) instala PyTorch con CUDA desde: https://pytorch.org
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Servidor web
+flask==3.0.0
+flask-cors==4.0.0      # Permite peticiones desde Node.js
+
+# Visión artificial y procesamiento de imágenes
+opencv-python==4.9.0.80
+
+# YOLOv8 — incluye PyTorch automáticamente
+ultralytics==8.1.0
+
+# Utilidades numéricas — ultralytics las instala pero las listamos explícitamente
+numpy==1.26.4
+
+# Para entrenar con Plant Village dataset
+# (solo necesario si corres train.py)
+Pillow==10.2.0
+PyYAML==6.0.1
