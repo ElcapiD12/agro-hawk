@@ -31,6 +31,50 @@
     </div>
   </div>
 
+  <!-- PANTALLA: CAMBIO DE CONTRASEÑA OBLIGATORIO -->
+<div id="screen-cambiar-pass" class="screen hidden">
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="logo-icon">⬡</span>
+      <h1>AGRO HAWK</h1>
+      <p>Establece tu nueva contraseña</p>
+    </div>
+
+    <div style="
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px; padding: 14px; margin-bottom: 16px;
+      font-size: 12px; color: var(--text-secondary); line-height: 1.6;
+    ">
+      Es tu primer inicio de sesión. Por seguridad, establece una contraseña nueva antes de continuar.
+    </div>
+
+    <div class="login-form">
+      <input type="password" id="cp-actual"
+        placeholder="Contraseña temporal" class="input" />
+
+      <input type="password" id="cp-nueva"
+        placeholder="Nueva contraseña" class="input" />
+
+      <input type="password" id="cp-confirmar"
+        placeholder="Confirmar nueva contraseña" class="input" />
+
+      <!-- Requisitos de seguridad -->
+      <div style="font-size:11px; color:var(--text-muted); line-height:1.8; margin-top:4px;">
+        <div id="req-longitud">○ Mínimo 8 caracteres</div>
+        <div id="req-mayuscula">○ Al menos una mayúscula</div>
+        <div id="req-numero">○ Al menos un número</div>
+      </div>
+
+      <button id="btn-cambiar-pass" class="btn btn-primary" style="margin-top:8px;">
+        Establecer contraseña y continuar
+      </button>
+
+      <p id="cp-error" class="error-msg hidden"></p>
+    </div>
+  </div>
+</div>
+
   <!-- DASHBOARD PRINCIPAL -->
   <div id="screen-dashboard" class="screen hidden">
 
@@ -50,9 +94,17 @@
         <button class="nav-item" data-view="reportes">
           <span class="nav-icon">◧</span><span>Reportes</span>
         </button>
-        <button class="nav-item admin-only hidden" data-view="zonas">
+        <button class="nav-item" data-view="zonas">
           <span class="nav-icon">◫</span><span>Zonas</span>
         </button>
+        <button class="nav-item" data-view="control-dron">
+         <span class="nav-icon">◎</span>
+         <span>Control Dron</span>
+        </button>
+        <button class="nav-item admin-only hidden" data-view="usuarios">
+  <span class="nav-icon">◉</span>
+  <span>Usuarios</span>
+</button>
       </nav>
       <div class="sidebar-user">
         <div class="user-avatar" id="user-avatar">--</div>
@@ -173,18 +225,61 @@
           <h3 class="card-title">Nueva Zona</h3>
           <div class="form-row">
             <input type="text"   id="zona-nombre"    placeholder="Nombre de la zona" class="input" />
-            <select id="zona-crop" class="input">
-              <option value="fresa">Fresa</option>
-              <option value="tomate">Tomate</option>
-            </select>
-            <input type="number" id="zona-hectareas" placeholder="Hectáreas" class="input input-sm" />
-            <button id="btn-crear-zona" class="btn btn-primary">+ Crear</button>
+          <select id="zona-crop" class="input">
+            <option value="fresa">Fresa</option>
+            <option value="tomate">Tomate</option>
+          </select>
+          <input type="number" id="zona-largo" 
+            placeholder="Largo (m)" 
+            class="input input-sm"
+            min="10" max="1000" step="1" />
+
+          <input type="number" id="zona-ancho" 
+            placeholder="Ancho (m)" 
+            class="input input-sm"
+            min="10" max="500" step="1" />
+          <input type="number" id="zona-surcos" 
+            placeholder="Núm. surcos" 
+            class="input input-sm" 
+            min="2" max="30" step="1" />
+
+          <input type="number" id="zona-distancia-surcos" 
+            placeholder="Dist. entre surcos (m)" 
+            class="input input-sm" 
+            min="0.3" max="3.0" step="0.1" />
+          <input type="number" id="zona-hectareas" placeholder="Hectáreas" class="input input-sm" />
+          <button id="btn-crear-zona" class="btn btn-primary">+ Crear</button>
           </div>
         </div>
         <div id="zonas-lista" class="zonas-grid">
           <p class="no-data centered">Cargando zonas...</p>
         </div>
       </section>
+      <!-- VISTA: CONTROL DEL DRON -->
+      <section id="view-control-dron" class="view hidden">
+        <div class="view-header">
+          <h2 class="view-title">Control del Dron</h2>
+          <div class="flight-controls">
+            <span id="cd-estado" style="font-size:13px; color:var(--text-muted)">Sin vuelo activo</span>
+          </div>
+        </div>
+
+        <div id="control-dron-content">
+          <p class="no-data centered">Inicia un vuelo para ver el control del dron.</p>
+        </div>
+      </section>
+      <!-- VISTA: USUARIOS (solo admin) -->
+<section id="view-usuarios" class="view hidden">
+  <div class="view-header">
+    <h2 class="view-title">Gestión de Usuarios</h2>
+    <button id="btn-nuevo-usuario" class="btn btn-primary">+ Nuevo Usuario</button>
+  </div>
+
+  <!-- Lista de usuarios -->
+  <div id="usuarios-lista" class="usuarios-grid">
+    <p class="no-data centered">Cargando usuarios...</p>
+  </div>
+</section>
 
     </main>
   </div>
@@ -207,6 +302,9 @@
   <script src="js/sensorPanel.js"></script>
   <script src="js/detectionOverlay.js"></script>
   <script src="js/reportModule.js"></script>
+  <script src="js/controlDron.js"></script>
+  <script src="js/usuariosModule.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/app.js"></script>  <!-- este ya existe -->
 </body>
 </html>

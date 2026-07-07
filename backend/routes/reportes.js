@@ -7,15 +7,17 @@ const { supabase } = require('../services/supabaseService');
 // ── GET /reportes — listar todos los reportes ─────────────────────────────────
 router.get('/', verificarToken, async (req, res) => {
   try {
-    const { data, error } = await supabase
+    let query = supabase
       .from('reportes')
-      .select(`
-        *,
-        vuelos ( crop_type, inicio, fin, zonas ( nombre ) ),
-        usuarios ( nombre )
-      `)
+      .select(`*, vuelos(crop_type, inicio, fin, zonas(nombre)), usuarios(nombre)`)
       .order('generado_en', { ascending: false });
 
+    // Admin ve todos — agrónomo solo ve los suyos
+    if (req.usuario.rol !== 'admin') {
+      query = query.eq('generado_por', req.usuario.id);
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
     res.json({ ok: true, data });
   } catch (err) {

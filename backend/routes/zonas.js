@@ -8,17 +8,35 @@ const { supabase, obtenerZonas } = require('../services/supabaseService');
 // ── GET /zonas — listar zonas ─────────────────────────────────────────────────
 router.get('/', verificarToken, async (req, res) => {
   try {
-    const zonas = await obtenerZonas();
-    res.json({ ok: true, data: zonas });
+    let query = supabase
+      .from('zonas')
+      .select('*')
+      .order('nombre');
+
+    // Admin ve todas — agrónomo solo ve las suyas
+    if (req.usuario.rol !== 'admin') {
+      query = query.eq('created_by', req.usuario.id);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    res.json({ ok: true, data });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
-
 // ── POST /zonas — crear zona (solo admin) ─────────────────────────────────────
-router.post('/', verificarToken, soloAdmin, async (req, res) => {
+router.post('/', verificarToken, async (req, res) => {
   try {
-    const { nombre, crop_type, hectareas, descripcion } = req.body;
+    const { 
+      nombre, 
+      crop_type, 
+      hectareas, 
+      num_surcos, 
+      distancia_surcos,
+      largo,
+      ancho 
+    } = req.body;
 
     if (!nombre || !crop_type) {
       return res.status(400).json({ ok: false, error: 'nombre y crop_type son requeridos.' });
@@ -26,7 +44,16 @@ router.post('/', verificarToken, soloAdmin, async (req, res) => {
 
     const { data, error } = await supabase
       .from('zonas')
-      .insert({ nombre, crop_type, hectareas, created_by: req.usuario.id })
+      .insert({ 
+        nombre, 
+        crop_type, 
+        hectareas,
+        num_surcos,
+        distancia_surcos,
+        largo,
+        ancho,
+        created_by: req.usuario.id 
+      })
       .select()
       .single();
 

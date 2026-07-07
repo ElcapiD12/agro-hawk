@@ -9,10 +9,13 @@ const { DRONE, AI } = require('../config/constants');
 let frameCount     = 0;
 let activeSource   = null; // 'drone' | 'esp32' | null
 let onFrameCallback = null;
+let activeRequest  = null; 
+let activeResponse = null;
 
 // ── Conectar al stream ────────────────────────────────────────────────────────
 
 function conectar(onFrame) {
+  console.log('[Stream] conectar() llamado — intentando', DRONE.STREAM_URL_PRIMARY);  // ← agrega esto
   onFrameCallback = onFrame;
   _intentarConexion(DRONE.STREAM_URL_PRIMARY, 'drone');
 }
@@ -20,19 +23,35 @@ function conectar(onFrame) {
 function _intentarConexion(url, source) {
   console.log(`[Stream] Intentando conectar a ${source}: ${url}`);
 
-  const req = http.get(url, { timeout: DRONE.CONNECTION_TIMEOUT_MS }, (res) => {
-    console.log(`[Stream] Conectado a ${source} — status ${res.statusCode}`);
-    activeSource = source;
-    _procesarRespuesta(res);
-  });
+  let conectado = false;
 
-  req.on('timeout', () => {
+  const timeoutId = setTimeout(() => {
+    if (!conectado) {
+      req.destroy();
+      _manejarFallo(source, url);
+    }
+  }, DRONE.CONNECTION_TIMEOUT_MS);
+
+  const req = http.get(url, (res) => {
+  conectado = true;
+  clearTimeout(timeoutId);
+  activeResponse = res;  //  guardar referencia
+
+  if (res.statusCode !== 200) {
     req.destroy();
     _manejarFallo(source, url);
-  });
+    return;
+  }
+  console.log(`[Stream] Conectado a ${source} — status ${res.statusCode}`);
+  activeSource = source;
+  _procesarRespuesta(res);
+});
+
+activeRequest = req;  // guardar referencia
 
   req.on('error', () => {
-    _manejarFallo(source, url);
+    clearTimeout(timeoutId);
+    if (!conectado) _manejarFallo(source, url);
   });
 }
 
@@ -80,12 +99,13 @@ function _procesarRespuesta(res) {
   });
 
   res.on('end', () => {
-    console.warn('[Stream] Conexión cerrada. Reconectando...');
-    setTimeout(() => _intentarConexion(
-      activeSource === 'drone' ? DRONE.STREAM_URL_PRIMARY : DRONE.STREAM_URL_FALLBACK,
-      activeSource
-    ), 2000);
-  });
+  if (activeSource === null) return;  // 👈 fue desconectado intencionalmente, no reconectar
+  console.warn('[Stream] Conexión cerrada. Reconectando...');
+  setTimeout(() => _intentarConexion(
+    activeSource === 'drone' ? DRONE.STREAM_URL_PRIMARY : DRONE.STREAM_URL_FALLBACK,
+    activeSource
+  ), 2000);
+});
 
   res.on('error', (err) => {
     console.error('[Stream] Error en stream:', err.message);
@@ -93,9 +113,11 @@ function _procesarRespuesta(res) {
 }
 
 // ── Procesar cada frame ───────────────────────────────────────────────────────
-
 function _procesarFrame(frameBuffer) {
   frameCount++;
+  if (frameCount === 1 || frameCount % 30 === 0) {
+    console.log(`[Stream] Frame #${frameCount} recibido — ${frameBuffer.length} bytes`);  // ← agrega esto
+  }
 
   // Convertir a base64 para transmitir al dashboard vía WebSocket
   const frameBase64 = frameBuffer.toString('base64');
@@ -124,9 +146,20 @@ function obtenerEstado() {
 }
 
 function desconectar() {
-  activeSource = null;
-  frameCount   = 0;
+  activeSource    = null;
+  frameCount      = 0;
   onFrameCallback = null;
+
+  // 👈 destruir conexión HTTP activa
+  if (activeResponse) {
+    activeResponse.destroy();
+    activeResponse = null;
+  }
+  if (activeRequest) {
+    activeRequest.destroy();
+    activeRequest = null;
+  }
+
   console.log('[Stream] Desconectado.');
 }
 

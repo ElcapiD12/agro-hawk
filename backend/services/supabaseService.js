@@ -14,14 +14,12 @@ if (!supabaseUrl || !supabaseKey) {
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // ── Vuelos ────────────────────────────────────────────────────────────────────
-
 async function crearVuelo({ zona_id, piloto_id, crop_type, bateria_inicio }) {
   const { data, error } = await supabase
     .from('vuelos')
     .insert({ zona_id, piloto_id, crop_type, bateria_inicio, modo: 'manual' })
     .select()
     .single();
-
   if (error) throw error;
   return data;
 }
@@ -33,7 +31,6 @@ async function finalizarVuelo(vuelo_id, bateria_fin) {
     .eq('id', vuelo_id)
     .select()
     .single();
-
   if (error) throw error;
   return data;
 }
@@ -45,7 +42,6 @@ async function abortarVuelo(vuelo_id) {
     .eq('id', vuelo_id)
     .select()
     .single();
-
   if (error) throw error;
   return data;
 }
@@ -64,14 +60,12 @@ async function obtenerVuelos(zona_id = null) {
 }
 
 // ── Detecciones ───────────────────────────────────────────────────────────────
-
 async function guardarDeteccion({ vuelo_id, enfermedad, confianza, crop_type, coord_x, coord_y, imagen_url }) {
   const { data, error } = await supabase
     .from('detecciones')
     .insert({ vuelo_id, enfermedad, confianza, crop_type, coord_x, coord_y, imagen_url })
     .select()
     .single();
-
   if (error) throw error;
   return data;
 }
@@ -82,20 +76,17 @@ async function obtenerDeteccionesPorVuelo(vuelo_id) {
     .select('*')
     .eq('vuelo_id', vuelo_id)
     .order('detectado_en', { ascending: true });
-
   if (error) throw error;
   return data;
 }
 
 // ── Lecturas de sensores ──────────────────────────────────────────────────────
-
 async function guardarLecturaSensor({ vuelo_id, humedad_suelo, humedad_aire, temperatura, velocidad_viento, lluvia }) {
   const { data, error } = await supabase
     .from('lecturas_sensores')
     .insert({ vuelo_id, humedad_suelo, humedad_aire, temperatura, velocidad_viento, lluvia })
     .select()
     .single();
-
   if (error) throw error;
   return data;
 }
@@ -108,20 +99,17 @@ async function obtenerUltimaLectura(vuelo_id) {
     .order('leido_en', { ascending: false })
     .limit(1)
     .single();
-
   if (error) throw error;
   return data;
 }
 
 // ── Reportes ──────────────────────────────────────────────────────────────────
-
 async function generarReporte({ vuelo_id, generado_por, total_detecciones, porcentaje_afectado, recomendacion }) {
   const { data, error } = await supabase
     .from('reportes')
     .insert({ vuelo_id, generado_por, total_detecciones, porcentaje_afectado, recomendacion })
     .select()
     .single();
-
   if (error) throw error;
   return data;
 }

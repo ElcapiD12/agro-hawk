@@ -12,18 +12,17 @@ Agro Hawk es un sistema de monitoreo agrícola que combina un dron con visión a
 El sistema captura video aéreo del cultivo, analiza cada frame con un modelo YOLOv8 entrenado específicamente para detectar enfermedades, y muestra los resultados en un dashboard web en tiempo real — junto con datos ambientales de una estación base en campo.
 
 ---
-
 👥 Equipo
 Integrante                 Carrera                             Rol
 
 Diego Emanuel        Desarrollo de Software     Arquitectura, Backend, Frontend, IA
 Guerrero Ramírez 
 
-Brandon de Jesús     Mecatrónica                Hardware, base de control, integración física
-Regalado Piña
-
-Eric Giovanni        Electromovilidad           Sistema eléctrico, gestión de energía
+Eric Giobanni        Mecatrónica                Hardware, base de control, integración física
 Lara Aguirre
+
+Brandon de Jesús    Electromovilidad           Sistema eléctrico, gestión de energía
+Regalado Piña
 
 Alissandra Gutiérrez Nanotecnología             Sensores, marco teórico nanotecnología
 Ávila 
@@ -377,3 +376,4 @@ Proyecto académico desarrollado para UTMa — Aguascalientes, México.
 ---
 
 *Agro Hawk — Tecnología al servicio del campo mexicano* 🌱
+

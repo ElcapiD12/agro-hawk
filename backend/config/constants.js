@@ -9,7 +9,7 @@ const CONFIG = {
   // Stream del dron (se intenta capturar directo del Ourlife M10)
   // Si no responde, el sistema cae automáticamente al ESP32-CAM
   DRONE: {
-    STREAM_URL_PRIMARY:   process.env.DRONE_STREAM_URL  || 'http://192.168.1.1:8080/video',
+    STREAM_URL_PRIMARY:   process.env.DRONE_STREAM_URL  || 'http://localhost:8080/video',
     STREAM_URL_FALLBACK:  process.env.ESP32_STREAM_URL  || 'http://192.168.4.1:81/stream',
     CONNECTION_TIMEOUT_MS: 5000,
   },

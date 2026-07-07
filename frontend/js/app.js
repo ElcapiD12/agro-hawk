@@ -37,20 +37,66 @@ window.APP_STATE = STATE;
 // ── Arranque ──────────────────────────────────────────────────────────────────
 // DOMContentLoaded se dispara cuando el HTML está listo.
 // Es el punto de entrada de toda la aplicación.
+function _mostrarCambiarPass() {
+  document.getElementById('screen-login').classList.add('hidden');
+  document.getElementById('screen-cambiar-pass').classList.remove('hidden');
+  document.getElementById('screen-dashboard').classList.add('hidden');
+}
+ 
+
+function _validarRequisitos(pass) {
+  const longitud  = pass.length >= 8;
+  const mayuscula = /[A-Z]/.test(pass);
+  const numero    = /[0-9]/.test(pass);
+
+  const ok       = '● ';
+  const no       = '○ ';
+  const colorOk  = 'var(--success)';
+  const colorNo  = 'var(--text-muted)';
+
+  const reqLong = document.getElementById('req-longitud');
+  const reqMay  = document.getElementById('req-mayuscula');
+  const reqNum  = document.getElementById('req-numero');
+
+  if (reqLong) { reqLong.textContent = (longitud  ? ok : no) + 'Mínimo 8 caracteres';   reqLong.style.color = longitud  ? colorOk : colorNo; }
+  if (reqMay)  { reqMay.textContent  = (mayuscula ? ok : no) + 'Al menos una mayúscula'; reqMay.style.color  = mayuscula ? colorOk : colorNo; }
+  if (reqNum)  { reqNum.textContent  = (numero    ? ok : no) + 'Al menos un número';     reqNum.style.color  = numero    ? colorOk : colorNo; }
+
+  return longitud && mayuscula && numero;
+}
+
+
+
 document.addEventListener('DOMContentLoaded', async () => {
+  document.getElementById('screen-cambiar-pass').classList.add('hidden');
+  document.getElementById('screen-dashboard').classList.add('hidden');
+
   const { data: { session } } = await supabaseClient.auth.getSession();
 
   if (session) {
-    // Ya hay sesión guardada — ir directo al dashboard
     await _cargarUsuario(session.user);
-    _mostrarDashboard();
+    
+    if (STATE.usuario.tienePassTemporal) {
+      _mostrarCambiarPass();
+    } else {
+      _mostrarDashboard();
+    }
   } else {
-    // Sin sesión — mostrar login
     _mostrarLogin();
   }
 
   _registrarEventos();
 });
+
+
+function _calcularHectareas() {
+  const largo = parseFloat(document.getElementById('zona-largo').value) || 0;
+  const ancho = parseFloat(document.getElementById('zona-ancho').value) || 0;
+  if (largo > 0 && ancho > 0) {
+    const ha = (largo * ancho / 10000).toFixed(4);
+    document.getElementById('zona-hectareas').value = ha;
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AUTENTICACIÓN
@@ -61,13 +107,16 @@ async function _cargarUsuario(authUser) {
   const perfil = await API.obtenerPerfilUsuario(authUser.id);
 
   STATE.usuario = {
-    id:      authUser.id,
-    email:   authUser.email,
-    nombre:  perfil?.nombre  || authUser.email,
-    rol:     perfil?.rol     || 'agronomo',
-    zona_id: perfil?.zona_id || null,
-    token:   (await supabaseClient.auth.getSession()).data.session.access_token,
-  };
+  id:                authUser.id,
+  email:             authUser.email,
+  nombre:            perfil?.nombre  || authUser.email,
+  rol:               perfil?.rol     || 'agronomo',
+  zona_id:           perfil?.zona_id || null,
+  tienePassTemporal: perfil?.contrasena_temporal !== null && 
+                     perfil?.contrasena_temporal !== undefined &&
+                     perfil?.contrasena_temporal !== '',
+  token:             (await supabaseClient.auth.getSession()).data.session.access_token,
+};
 
   // Pasar el token a api.js para que todas las peticiones lo incluyan
   API.setToken(STATE.usuario.token);
@@ -105,16 +154,39 @@ function _mostrarLogin() {
   document.getElementById('screen-dashboard').classList.add('hidden');
 }
 
-function _mostrarDashboard() {
+async function _mostrarDashboard() {
   document.getElementById('screen-login').classList.add('hidden');
+  document.getElementById('screen-cambiar-pass').classList.add('hidden'); 
   document.getElementById('screen-dashboard').classList.remove('hidden');
 
-  // Inicializar WebSocket al entrar al dashboard
-  // Le pasamos el token para autenticarlo y la función que maneja mensajes
   WS.conectar(STATE.usuario.token, _manejarMensajeWS);
-
-  // Cargar datos iniciales
   _cargarZonas();
+  await _verificarVueloActivo();
+}
+
+async function _verificarVueloActivo() {
+  try {
+    const vuelos = await API.obtenerVuelos();
+    const vueloActivo = vuelos.find(v => v.estado === 'activo');
+
+    if (vueloActivo) {
+      // Restaurar el estado del vuelo en el dashboard
+      STATE.vueloActivo = vueloActivo;
+      STATE.vueloId     = vueloActivo.id;
+
+      // Cambiar botones como si el vuelo hubiera sido iniciado ahorita
+      document.getElementById('btn-iniciar-vuelo').classList.add('hidden');
+      document.getElementById('btn-finalizar-vuelo').classList.remove('hidden');
+      document.getElementById('btn-abortar-vuelo').classList.remove('hidden');
+      document.getElementById('select-zona').disabled = true;
+
+      _actualizarPanelVuelo(vueloActivo);
+
+      console.log('[App] Vuelo activo restaurado:', vueloActivo.id);
+    }
+  } catch (err) {
+    console.error('[App] Error al verificar vuelo activo:', err);
+  }
 }
 
 // Cambia entre Monitor, Sensores, Reportes y Zonas
@@ -132,6 +204,8 @@ function _cambiarVista(nombreVista) {
 
   if (nombreVista === 'reportes') _cargarReportes();
   if (nombreVista === 'zonas')    _cargarZonas();
+  if (nombreVista === 'control-dron') ControlDron.inicializar();
+  if (nombreVista === 'usuarios') UsuariosModule.cargar();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -218,6 +292,7 @@ function _resetearEstadoVuelo() {
   document.getElementById('vuelo-info').innerHTML = '<p class="no-data">Sin vuelo activo</p>';
 
   VideoFeed.detener();
+  ControlDron.detener();
   _limpiarDetecciones();
 }
 
@@ -232,6 +307,7 @@ function _manejarMensajeWS(mensaje) {
     case 'frame':
       // Frame de video → módulo de video
       VideoFeed.mostrarFrame(mensaje.frame, mensaje.source);
+      ControlDron.actualizarVideo(mensaje.frame, mensaje.source);
       break;
 
     case 'sensor':
@@ -371,27 +447,217 @@ function _renderizarListaZonas(zonas) {
   }
 
   lista.innerHTML = zonas.map(z => `
-    <div class="zona-card">
-      <div class="zona-nombre">${z.nombre}</div>
-      <span class="reporte-crop ${z.crop_type}">${z.crop_type}</span>
-      <div style="margin-top:8px; font-size:13px; color:var(--text-muted)">
-        ${z.hectareas ? z.hectareas + ' ha' : 'Superficie no definida'}
+    <div class="zona-card" data-id="${z.id}" style="cursor:pointer;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+        <div class="zona-nombre">${z.nombre}</div>
+        <span class="reporte-crop ${z.crop_type}">${z.crop_type}</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
+        <div style="background:var(--bg-input); border-radius:4px; padding:8px; text-align:center;">
+          <div style="font-family:var(--font-display); font-size:20px; color:var(--accent);">
+            ${z.hectareas ? z.hectareas + ' ha' : '--'}
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">
+            Superficie
+          </div>
+        </div>
+        <div style="background:var(--bg-input); border-radius:4px; padding:8px; text-align:center;">
+          <div style="font-family:var(--font-display); font-size:20px; color:var(--accent);">
+            ${z.num_surcos || '--'}
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">
+            Surcos
+          </div>
+        </div>
+        <div style="background:var(--bg-input); border-radius:4px; padding:8px; text-align:center;">
+          <div style="font-family:var(--font-display); font-size:20px; color:var(--accent);">
+            ${z.distancia_surcos ? z.distancia_surcos + 'm' : '--'}
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">
+            Dist. surcos
+          </div>
+        </div>
+        <div style="background:var(--bg-input); border-radius:4px; padding:8px; text-align:center;">
+          <div style="font-family:var(--font-display); font-size:20px; color:var(--accent);">
+            ${z.num_surcos && z.distancia_surcos 
+              ? (z.num_surcos * z.distancia_surcos).toFixed(1) + 'm' 
+              : '--'}
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">
+            Ancho total
+          </div>
+        </div>
       </div>
     </div>
   `).join('');
+
+  // Clic en tarjeta → ver detalle de la zona
+  lista.querySelectorAll('.zona-card').forEach(card => {
+    card.addEventListener('click', () => {
+      _verDetalleZona(card.dataset.id, zonas);
+    });
+  });
+}
+
+async function _verDetalleZona(zonaId, zonas) {
+  const zona = zonas.find(z => z.id === zonaId);
+  if (!zona) return;
+
+  // Obtener historial de vuelos de la zona
+  let historial = [];
+  try {
+    historial = await API.obtenerHistorialZona(zonaId);
+  } catch (err) {
+    console.error('[App] Error al obtener historial:', err);
+  }
+
+  // Crear modal de detalle
+  document.getElementById('zona-modal')?.remove();
+
+  const modal = document.createElement('div');
+  modal.id    = 'zona-modal';
+  modal.style.cssText = `
+    position:fixed; inset:0; z-index:1000;
+    background:rgba(0,0,0,0.88);
+    display:flex; align-items:center; justify-content:center;
+    padding:20px;
+  `;
+
+  modal.innerHTML = `
+    <div style="
+      background:var(--bg-panel); border:1px solid var(--border-light);
+      border-radius:10px; width:100%; max-width:620px;
+      max-height:85vh; overflow-y:auto;
+    ">
+      <!-- Header -->
+      <div style="
+        display:flex; justify-content:space-between; align-items:center;
+        padding:20px 24px 16px; border-bottom:1px solid var(--border);
+      ">
+        <div>
+          <h2 style="font-family:var(--font-display); font-size:24px; letter-spacing:3px; color:var(--text-primary);">
+            ${zona.nombre.toUpperCase()}
+          </h2>
+          <span class="reporte-crop ${zona.crop_type}" style="margin-top:4px; display:inline-block;">
+            ${zona.crop_type}
+          </span>
+        </div>
+        <button id="cerrar-zona-modal" style="background:none;border:none;color:var(--text-muted);font-size:22px;cursor:pointer;">✕</button>
+      </div>
+
+      <div style="padding:20px 24px; display:flex; flex-direction:column; gap:16px;">
+
+        <!-- Métricas del campo -->
+        <div>
+          <div style="font-family:var(--font-display); font-size:12px; letter-spacing:2px; color:var(--text-secondary); margin-bottom:10px;">
+            CONFIGURACIÓN DEL CAMPO
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
+          ${_statZona('Largo', zona.largo ? zona.largo + 'm' : '--')}
+          ${_statZona('Ancho', zona.ancho ? zona.ancho + 'm' : '--')}
+          ${_statZona('Surcos', zona.num_surcos || '--')}
+          ${_statZona('Dist. surcos', zona.distancia_surcos ? zona.distancia_surcos + 'm' : '--')}
+        </div>
+        </div>
+
+        <!-- Valores recomendados según cultivo -->
+        <div style="
+          background:var(--bg-card); border:1px solid var(--border);
+          border-left:3px solid var(--accent-dim);
+          border-radius:6px; padding:12px;
+          font-size:12px; color:var(--text-secondary); line-height:1.8;
+        ">
+          <div style="font-weight:600; color:var(--text-primary); margin-bottom:4px;">
+            📋 Referencia para ${zona.crop_type}
+          </div>
+          ${zona.crop_type === 'fresa' 
+            ? `Distancia entre surcos recomendada: <strong>0.8 - 1.0 m</strong><br>
+               Altitud de vuelo recomendada: <strong>3 - 4 metros</strong><br>
+               Velocidad de monitoreo: <strong>3 - 4 m/s</strong>`
+            : `Distancia entre surcos recomendada: <strong>1.2 - 1.6 m</strong><br>
+               Altitud de vuelo recomendada: <strong>6 - 8 metros</strong><br>
+               Velocidad de monitoreo: <strong>4 - 5 m/s</strong>`
+          }
+        </div>
+
+        <!-- Historial de vuelos -->
+        <div>
+          <div style="font-family:var(--font-display); font-size:12px; letter-spacing:2px; color:var(--text-secondary); margin-bottom:10px;">
+            HISTORIAL DE VUELOS (${historial.length})
+          </div>
+          ${historial.length === 0 
+            ? '<p class="no-data">Sin vuelos registrados en esta zona.</p>'
+            : historial.map(v => `
+                <div style="
+                  display:flex; justify-content:space-between; align-items:center;
+                  padding:10px; background:var(--bg-card); border-radius:6px;
+                  margin-bottom:6px; font-size:13px; border:1px solid var(--border);
+                ">
+                  <div>
+                    <div style="color:var(--text-primary); font-weight:500;">
+                      ${new Date(v.inicio).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' })}
+                    </div>
+                    <div style="color:var(--text-muted); font-size:11px; margin-top:2px;">
+                      ${new Date(v.inicio).toLocaleTimeString('es-MX')}
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="color:${v.estado === 'completado' ? 'var(--success)' : v.estado === 'abortado' ? 'var(--danger)' : 'var(--amber)'}; font-size:12px;">
+                      ● ${v.estado}
+                    </div>
+                    ${v.reportes?.[0] ? `
+                      <div style="color:var(--text-muted); font-size:11px; margin-top:2px;">
+                        ${v.reportes[0].total_detecciones} detecciones
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              `).join('')
+          }
+        </div>
+
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  document.getElementById('cerrar-zona-modal')?.addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+}
+
+function _statZona(label, valor) {
+  return `
+    <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:6px; padding:12px; text-align:center;">
+      <div style="font-family:var(--font-display); font-size:22px; color:var(--accent);">${valor}</div>
+      <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-top:4px;">${label}</div>
+    </div>
+  `;
 }
 
 async function _crearZona() {
-  const nombre    = document.getElementById('zona-nombre').value.trim();
-  const crop_type = document.getElementById('zona-crop').value;
-  const hectareas = parseFloat(document.getElementById('zona-hectareas').value) || null;
+  const nombre           = document.getElementById('zona-nombre').value.trim();
+  const crop_type        = document.getElementById('zona-crop').value;
+  const hectareas        = parseFloat(document.getElementById('zona-hectareas').value) || null;
+  const num_surcos       = parseInt(document.getElementById('zona-surcos').value) || 6;
+  const distancia_surcos = parseFloat(document.getElementById('zona-distancia-surcos').value) || 1.0;
+  const largo            = parseFloat(document.getElementById('zona-largo').value) || null;
+  const ancho            = parseFloat(document.getElementById('zona-ancho').value) || null;
 
   if (!nombre) { alert('El nombre de la zona es requerido.'); return; }
+  if (!largo || !ancho) { alert('El largo y ancho del campo son requeridos.'); return; }
 
   try {
-    await API.crearZona({ nombre, crop_type, hectareas });
-    document.getElementById('zona-nombre').value    = '';
-    document.getElementById('zona-hectareas').value = '';
+    await API.crearZona({ nombre, crop_type, hectareas, num_surcos, distancia_surcos, largo, ancho });
+
+    // Limpiar formulario
+    document.getElementById('zona-nombre').value           = '';
+    document.getElementById('zona-hectareas').value        = '';
+    document.getElementById('zona-surcos').value           = '';
+    document.getElementById('zona-distancia-surcos').value = '';
+    document.getElementById('zona-largo').value            = '';
+    document.getElementById('zona-ancho').value            = '';
+
     _cargarZonas();
   } catch (err) {
     console.error('[App] Error al crear zona:', err);
@@ -407,7 +673,7 @@ async function _crearZona() {
 
 function _registrarEventos() {
 
-  // Login
+  // ── Login ────────────────────────────────────────────────────────────────
   document.getElementById('btn-login').addEventListener('click', async () => {
     const email    = document.getElementById('login-email').value.trim();
     const password = document.getElementById('login-password').value;
@@ -426,35 +692,129 @@ function _registrarEventos() {
     }
 
     await _cargarUsuario(data.user);
-    _mostrarDashboard();
+
+    // Verificar si debe cambiar contraseña antes de entrar al dashboard
+    if (STATE.usuario.tienePassTemporal) {
+      _mostrarCambiarPass();
+    } else {
+      _mostrarDashboard();
+    }
   });
 
-  // Logout
+  // Enter en contraseña
+  document.getElementById('login-password').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-login').click();
+  });
+
+  // ── Logout ───────────────────────────────────────────────────────────────
   document.getElementById('btn-logout').addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
-    STATE.usuario = null;
+
+    STATE.usuario      = null;
+    STATE.vueloActivo  = null;
+    STATE.vueloId      = null;
+    STATE.detecciones  = [];
+    STATE.wsConectado  = false;
+
+    document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => {
+      v.classList.remove('active');
+      v.classList.add('hidden');
+    });
+    document.querySelector('[data-view="monitor"]')?.classList.add('active');
+    document.getElementById('view-monitor')?.classList.remove('hidden');
+    document.getElementById('view-monitor')?.classList.add('active');
+
     WS.desconectar();
     _mostrarLogin();
   });
 
-  // Navegación sidebar — un solo listener para todos los botones
+  // ── Cambiar contraseña temporal ───────────────────────────────────────────
+  document.getElementById('cp-nueva')?.addEventListener('input', (e) => {
+    _validarRequisitos(e.target.value);
+  });
+
+  document.getElementById('btn-cambiar-pass')?.addEventListener('click', async () => {
+    const actual    = document.getElementById('cp-actual').value;
+    const nueva     = document.getElementById('cp-nueva').value;
+    const confirmar = document.getElementById('cp-confirmar').value;
+    const errorEl   = document.getElementById('cp-error');
+
+    errorEl.classList.add('hidden');
+
+    if (!actual || !nueva || !confirmar) {
+      errorEl.textContent = 'Todos los campos son requeridos.';
+      errorEl.classList.remove('hidden');
+      return;
+    }
+
+    if (nueva !== confirmar) {
+      errorEl.textContent = 'Las contraseñas no coinciden.';
+      errorEl.classList.remove('hidden');
+      return;
+    }
+
+    if (!_validarRequisitos(nueva)) {
+      errorEl.textContent = 'La contraseña no cumple los requisitos mínimos.';
+      errorEl.classList.remove('hidden');
+      return;
+    }
+
+    try {
+      document.getElementById('btn-cambiar-pass').textContent = 'Guardando...';
+      await API.cambiarContrasena(actual, nueva);
+
+      // Refrescar sesión porque el token cambió
+      const { data: refreshData } = await supabaseClient.auth.refreshSession();
+
+      if (refreshData?.session) {
+        API.setToken(refreshData.session.access_token);
+        STATE.usuario.token = refreshData.session.access_token;
+      } else {
+        // Si no puede refrescar, hacer login automático con la nueva contraseña
+        const { data: loginData } = await supabaseClient.auth.signInWithPassword({
+          email:    STATE.usuario.email,
+          password: nueva,
+        });
+        if (loginData?.session) {
+          API.setToken(loginData.session.access_token);
+          STATE.usuario.token = loginData.session.access_token;
+        }
+      }
+
+      STATE.usuario.tienePassTemporal = false;
+      document.getElementById('screen-cambiar-pass').classList.add('hidden');
+      _mostrarDashboard();
+
+    } catch (err) {
+      errorEl.textContent = err.message || 'Error al cambiar la contraseña.';
+      errorEl.classList.remove('hidden');
+      document.getElementById('btn-cambiar-pass').textContent = 'Establecer contraseña y continuar';
+    }
+  });
+
+  // ── Navegación sidebar ────────────────────────────────────────────────────
   document.querySelectorAll('[data-view]').forEach(btn => {
     btn.addEventListener('click', () => _cambiarVista(btn.dataset.view));
   });
 
-  // Vuelos
+  // ── Vuelos ────────────────────────────────────────────────────────────────
   document.getElementById('btn-iniciar-vuelo').addEventListener('click',   _iniciarVuelo);
   document.getElementById('btn-finalizar-vuelo').addEventListener('click', _finalizarVuelo);
   document.getElementById('btn-abortar-vuelo').addEventListener('click',   _abortarVuelo);
 
-  // Reportes
+  // ── Reportes ──────────────────────────────────────────────────────────────
   document.getElementById('btn-cargar-reportes').addEventListener('click', _cargarReportes);
 
-  // Zonas
+  // ── Zonas ─────────────────────────────────────────────────────────────────
   document.getElementById('btn-crear-zona').addEventListener('click', _crearZona);
+  document.getElementById('zona-largo')?.addEventListener('input', _calcularHectareas);
+  document.getElementById('zona-ancho')?.addEventListener('input', _calcularHectareas);
 
-  // Enter en el campo de contraseña para hacer login
-  document.getElementById('login-password').addEventListener('keydown', e => {
-    if (e.key === 'Enter') document.getElementById('btn-login').click();
+  // ── Usuarios ──────────────────────────────────────────────────────────────
+  document.getElementById('btn-nuevo-usuario')?.addEventListener('click', () => {
+    UsuariosModule.abrirModalCrear();
   });
 }

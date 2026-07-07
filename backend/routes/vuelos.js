@@ -5,8 +5,9 @@ const router   = express.Router();
 const { verificarToken, soloAdmin } = require('../middlewares/auth');
 const db       = require('../services/supabaseService');
 const stream   = require('../services/streamService');
-const { generarRecomendacion } = require('../services/aiService');
+const { generarRecomendacion, analizarFrame } = require('../services/aiService');
 const { FLIGHT_STATES } = require('../config/constants');
+
 
 // ── GET /vuelos — listar vuelos ───────────────────────────────────────────────
 router.get('/', verificarToken, async (req, res) => {
@@ -38,32 +39,34 @@ router.post('/', verificarToken, async (req, res) => {
 
     // Iniciar captura del stream automáticamente al crear el vuelo
 stream.conectar(async (frameData) => {
-  const wss = req.app.get('wss');
-
-  // 1. Emitir el frame al dashboard para que se vea el video
-  wss?.clients.forEach((client) => {
-    if (client.readyState === 1) {
-      client.send(JSON.stringify({ tipo: 'frame', ...frameData }));
-    }
-  });
-
-  // 2. Cada N frames, mandar al modelo de IA para análisis
-  // frameData.sendToAI ya viene calculado en streamService.js
-  if (frameData.sendToAI && vuelo.id) {
-    const detecciones = await analizarFrame({
-      frame:     frameData.frame,
-      vuelo_id:  vuelo.id,
-      crop_type: vuelo.crop_type,
+  try {
+    const wss = req.app.get('wss');
+    wss?.clients.forEach((client) => {
+      if (client.readyState === 1) {
+        client.send(JSON.stringify({ tipo: 'frame', ...frameData }));
+      }
     });
-
-    // 3. Si hay detecciones, emitirlas al dashboard en tiempo real
-    if (detecciones && detecciones.length > 0) {
-      wss?.clients.forEach((client) => {
-        if (client.readyState === 1) {
-          client.send(JSON.stringify({ tipo: 'detecciones', data: detecciones }));
+    if (frameData.sendToAI && vuelo.id) {
+      try {
+        const detecciones = await analizarFrame({
+          frame:     frameData.frame,
+          vuelo_id:  vuelo.id,
+          crop_type: vuelo.crop_type,
+        });
+        if (detecciones && detecciones.length > 0) {
+          wss?.clients.forEach((client) => {
+            if (client.readyState === 1) {
+              client.send(JSON.stringify({ tipo: 'detecciones', data: detecciones }));
+            }
+          });
         }
-      });
+      } catch (errIA) {
+        // 👇 Esto nos dirá exactamente qué falla
+        console.error('[Stream] Error en analizarFrame:', errIA.message);
+      }
     }
+  } catch (errCallback) {
+    console.error('[Stream] Error en callback:', errCallback.message);
   }
 });
 
@@ -127,5 +130,6 @@ router.get('/:id/detecciones', verificarToken, async (req, res) => {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
+
 
 module.exports = router;

@@ -12,6 +12,7 @@ const cors       = require('cors');
 const { PORT }   = require('./config/constants');
 const { analizarFrame } = require('./services/aiService');
 const { verificarToken } = require('./middlewares/auth');
+const supabaseService = require('./services/supabaseService'); // 👈 Importamos servicio único
 
 // ── Rutas ─────────────────────────────────────────────────────────────────────
 const rutasVuelos   = require('./routes/vuelos');
@@ -22,21 +23,26 @@ const rutasZonas    = require('./routes/zonas');
 const app    = express();
 const server = http.createServer(app);
 const wss    = new WebSocketServer({ server });
+const rutasUsuarios = require('./routes/usuarios');
 
 // Guardar la instancia de WebSocket para que las rutas puedan acceder a ella
 app.set('wss', wss);
 
 // ── Middlewares ───────────────────────────────────────────────────────────────
-app.use(cors());
+app.use(cors({
+  origin: ['http://127.0.0.1:5500', 'http://localhost:5500', 'http://localhost:3000'],
+  credentials: true,
+}));
 app.use(express.json({ limit: '5mb' })); // Límite alto para frames en base64
 
 // ── Rutas de la API ───────────────────────────────────────────────────────────
+app.use('/api/usuarios', rutasUsuarios);
 app.use('/api/vuelos',   rutasVuelos);
 app.use('/api/sensores', rutasSensores);
 app.use('/api/reportes', rutasReportes);
 app.use('/api/zonas',    rutasZonas);
 
-// Health check — para verificar que el servidor está vivo
+// Health check
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, servicio: 'Agro Hawk API', version: '1.0.0' });
 });
@@ -50,32 +56,46 @@ wss.on('connection', (ws) => {
     try {
       const data = JSON.parse(mensaje);
 
-      // El dashboard puede enviar mensajes para:
       switch (data.tipo) {
-
-        // Analizar un frame manualmente (para pruebas)
-        case 'analizar_frame':
-          if (data.frame && data.vuelo_id && data.crop_type) {
-            const detecciones = await analizarFrame({
-              frame:    data.frame,
-              vuelo_id: data.vuelo_id,
-              crop_type: data.crop_type,
-            });
-            if (detecciones) {
-              ws.send(JSON.stringify({ tipo: 'detecciones', data: detecciones }));
-            }
-          }
-          break;
-
-        // Ping para mantener la conexión activa
-        case 'ping':
-          ws.send(JSON.stringify({ tipo: 'pong', timestamp: new Date().toISOString() }));
-          break;
-
-        default:
-          console.warn('[WS] Tipo de mensaje desconocido:', data.tipo);
+  case 'analizar_frame': {
+    if (data.frame && data.vuelo_id && data.crop_type) {
+      const detecciones = await analizarFrame({
+        frame: data.frame,
+        vuelo_id: data.vuelo_id,
+        crop_type: data.crop_type,
+      });
+      if (detecciones) {
+        ws.send(JSON.stringify({ tipo: 'detecciones', data: detecciones }));
       }
+    }
+    break;
+  }
 
+  case 'detecciones': {
+    const detecciones = data.data;
+    console.log('[WS] Detecciones recibidas:', detecciones.length);
+
+    try {
+      for (const det of detecciones) {
+        await supabaseService.guardarDeteccion(det);
+      }
+      console.log('[WS] Detecciones guardadas en BD');
+    } catch (error) {
+      console.error('[WS] Error al guardar detecciones:', error.message);
+    }
+
+    broadcast({ tipo: 'detecciones', data: detecciones });
+    break;
+  }
+
+  case 'ping': {
+    ws.send(JSON.stringify({ tipo: 'pong', timestamp: new Date().toISOString() }));
+    break;
+  }
+
+  default:
+    console.warn('[WS] Tipo de mensaje desconocido:', data.tipo);
+}
     } catch (err) {
       console.error('[WS] Error procesando mensaje:', err.message);
     }
@@ -85,7 +105,6 @@ wss.on('connection', (ws) => {
     console.log('[WS] Cliente desconectado. Total:', wss.clients.size);
   });
 
-  // Enviar estado inicial al conectarse
   ws.send(JSON.stringify({
     tipo:    'bienvenida',
     mensaje: 'Conectado a Agro Hawk',
@@ -93,9 +112,7 @@ wss.on('connection', (ws) => {
   }));
 });
 
-// ── Broadcast a todos los clientes WebSocket ──────────────────────────────────
-// Función disponible globalmente para que cualquier servicio pueda emitir eventos
-
+// ── Broadcast ────────────────────────────────────────────────────────────────
 function broadcast(data) {
   const mensaje = JSON.stringify(data);
   wss.clients.forEach((client) => {

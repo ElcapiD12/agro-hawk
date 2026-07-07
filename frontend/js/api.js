@@ -62,9 +62,32 @@ const API = (() => {
   const _patch  = (endpoint, body) => _request(endpoint, { method: 'PATCH', body: JSON.stringify(body) });
 
   // ─────────────────────────────────────────────────────────────────────────
-  // USUARIOS
-  // ─────────────────────────────────────────────────────────────────────────
+// USUARIOS
+// ─────────────────────────────────────────────────────────────────────────
+async function cambiarContrasena(contrasena_actual, contrasena_nueva) {
+  const res = await _post('/usuarios/cambiar-contrasena', { contrasena_actual, contrasena_nueva });
+  return res;
+}
 
+async function obtenerUsuarios() {
+  const res = await _get('/usuarios');
+  return res.data;
+}
+
+async function crearUsuario(datos) {
+  const res = await _post('/usuarios', datos);
+  return res.data;
+}
+
+async function editarUsuario(userId, datos) {
+  const res = await _patch(`/usuarios/${userId}`, datos);
+  return res.data;
+}
+
+async function desactivarUsuario(userId) {
+  const res = await _patch(`/usuarios/${userId}/desactivar`, {});
+  return res.data;
+}
   // Obtener el perfil extendido del usuario (nombre, rol, zona)
 // Se llama justo después de autenticarse con Supabase
 async function obtenerPerfilUsuario(userId) {
@@ -96,9 +119,9 @@ async function obtenerPerfilUsuario(userId) {
     window.SUPABASE_ANON_KEY
   );
 
-   const { data, error } = await window._supabaseClient
+    const { data, error } = await window._supabaseClient
     .from('usuarios')
-    .select('nombre, rol, zona_id')
+    .select('nombre, rol, zona_id, contrasena_temporal')
     .eq('id', userId)
     .single();
 
@@ -231,6 +254,11 @@ async function obtenerPerfilUsuario(userId) {
     crearZona,
     obtenerHistorialZona,
     verificarServidor,
+    obtenerUsuarios,
+    crearUsuario,
+    editarUsuario,
+    desactivarUsuario,
+    cambiarContrasena,
   };
 
 })(); // <-- IIFE: se ejecuta inmediatamente y devuelve el objeto API
