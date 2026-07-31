@@ -81,10 +81,28 @@ async function obtenerDeteccionesPorVuelo(vuelo_id) {
 }
 
 // ── Lecturas de sensores ──────────────────────────────────────────────────────
-async function guardarLecturaSensor({ vuelo_id, humedad_suelo, humedad_aire, temperatura, velocidad_viento, lluvia }) {
+async function guardarLecturaSensor({
+    vuelo_id,
+    humedad_suelo,
+    humedad_aire,
+    temperatura,
+    velocidad_viento,
+    lluvia,
+    presion,
+    orientacion
+}) {
   const { data, error } = await supabase
     .from('lecturas_sensores')
-    .insert({ vuelo_id, humedad_suelo, humedad_aire, temperatura, velocidad_viento, lluvia })
+    .insert({
+    vuelo_id,
+    humedad_suelo,
+    humedad_aire,
+    temperatura,
+    velocidad_viento,
+    lluvia,
+    presion,
+    orientacion
+})
     .select()
     .single();
   if (error) throw error;

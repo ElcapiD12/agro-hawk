@@ -320,6 +320,10 @@ function _manejarMensajeWS(mensaje) {
       mensaje.data.forEach(d => _agregarDeteccion(d));
       break;
 
+      case 'alerta':
+      SensorPanel.manejarAlertaWS(mensaje.data);
+      break;
+
     case 'bienvenida':
       console.log('[WS] Conectado a Agro Hawk');
       _actualizarEstadoWS(true);

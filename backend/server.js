@@ -24,6 +24,9 @@ const app    = express();
 const server = http.createServer(app);
 const wss    = new WebSocketServer({ server });
 const rutasUsuarios = require('./routes/usuarios');
+const alertasRouter = require('./routes/alertas');
+app.use('/api/alertas', alertasRouter);
+
 
 // Guardar la instancia de WebSocket para que las rutas puedan acceder a ella
 app.set('wss', wss);

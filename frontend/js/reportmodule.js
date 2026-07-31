@@ -307,6 +307,26 @@ const ReportModule = (() => {
         </div>
       </div>
     `;
+    const alertas = reporte.alertas || [];
+
+const htmlAlertas = alertas.length === 0
+  ? '<p class="no-data">No se registraron alertas en este vuelo.</p>'
+  : alertas.map(a => `
+      <div class="alert-item ${a.tipo}">
+        <strong>${a.mensaje}</strong>
+        <div style="font-size:11px; color:#94a3b8;">
+          ${new Date(a.timestamp).toLocaleString("es-MX")} — Sensor: ${a.campo}
+        </div>
+      </div>
+    `).join('');
+
+modal.innerHTML += `
+  <div class="rm-section">
+    <div class="rm-section-title">Alertas registradas</div>
+    ${htmlAlertas}
+  </div>
+`;
+
 
     document.body.appendChild(modal);
 

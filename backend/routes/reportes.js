@@ -1,50 +1,61 @@
 // ─── Agro Hawk · Rutas de reportes ───────────────────────────────────────────
-
 const express  = require('express');
 const router   = express.Router();
 const { verificarToken, soloAdmin } = require('../middlewares/auth');
 const { supabase } = require('../services/supabaseService');
-// ── GET /reportes — listar todos los reportes ─────────────────────────────────
+
+// ── GET /reportes — listar todos los reportes ────────────────────────────────
 router.get('/', verificarToken, async (req, res) => {
   try {
-    let query = supabase
-      .from('reportes')
-      .select(`*, vuelos(crop_type, inicio, fin, zonas(nombre)), usuarios(nombre)`)
-      .order('generado_en', { ascending: false });
+    let vueloIds = null;
 
-    // Admin ve todos — agrónomo solo ve los suyos
     if (req.usuario.rol !== 'admin') {
-      query = query.eq('generado_por', req.usuario.id);
+      const { data: vuelosZona, error: errZona } = await supabase
+        .from('vuelos')
+        .select('id')
+        .eq('zona_id', req.usuario.zona_id);
+
+      if (errZona) throw errZona;
+      vueloIds = vuelosZona.map(v => v.id);
+
+      if (vueloIds.length === 0) {
+        return res.json({ ok: true, alertas: [] }); // sin vuelos en su zona, sin alertas
+      }
+    }
+
+    let query = supabase
+      .from('alertas')
+      .select('*')
+      .order('timestamp', { ascending: false })
+      .limit(50);
+
+    if (vueloIds) {
+      query = query.in('vuelo_id', vueloIds);
     }
 
     const { data, error } = await query;
     if (error) throw error;
-    res.json({ ok: true, data });
+
+    res.json({ ok: true, alertas: data });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('[Alertas] Excepción:', err);
+    res.status(500).json({ error: 'Error interno del servidor' });
   }
 });
 
-// ── GET /reportes/:id — detalle completo de un reporte ────────────────────────
-// Incluye todas las detecciones y lecturas de sensores del vuelo relacionado
+// ── GET /reportes/:id — detalle completo de un reporte con alertas ───────────
 router.get('/:id', verificarToken, async (req, res) => {
   try {
-    const { data, error } = await supabase
+    const { data: reporte, error } = await supabase
       .from('reportes')
       .select(`
         *,
         vuelos (
-          crop_type, inicio, fin, modo,
+          id, crop_type, inicio, fin, modo,
           bateria_inicio, bateria_fin,
           zonas ( nombre, hectareas ),
-          detecciones (
-            enfermedad, confianza, coord_x, coord_y,
-            imagen_url, detectado_en
-          ),
-          lecturas_sensores (
-            temperatura, humedad_suelo, humedad_aire,
-            velocidad_viento, lluvia, leido_en
-          )
+          detecciones ( enfermedad, confianza, coord_x, coord_y, imagen_url, detectado_en ),
+          lecturas_sensores ( temperatura, humedad_suelo, humedad_aire, velocidad_viento, lluvia, leido_en )
         ),
         usuarios ( nombre )
       `)
@@ -52,13 +63,21 @@ router.get('/:id', verificarToken, async (req, res) => {
       .single();
 
     if (error) throw error;
-    res.json({ ok: true, data });
+
+    // Traer alertas asociadas al vuelo
+    const { data: alertas } = await supabase
+      .from('alertas')
+      .select('*')
+      .eq('vuelo_id', reporte.vuelos.id)
+      .order('timestamp', { ascending: false });
+
+    res.json({ ok: true, data: { ...reporte, alertas } });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// ── PATCH /reportes/:id/revisar — marcar como revisado (solo admin) ───────────
+// ── PATCH /reportes/:id/revisar — marcar como revisado ───────────────────────
 router.patch('/:id/revisar', verificarToken, soloAdmin, async (req, res) => {
   try {
     const { data, error } = await supabase

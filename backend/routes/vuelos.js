@@ -61,7 +61,6 @@ stream.conectar(async (frameData) => {
           });
         }
       } catch (errIA) {
-        // 👇 Esto nos dirá exactamente qué falla
         console.error('[Stream] Error en analizarFrame:', errIA.message);
       }
     }
