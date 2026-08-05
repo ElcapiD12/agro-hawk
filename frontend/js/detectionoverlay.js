@@ -55,6 +55,7 @@ const DetectionOverlay = (() => {
     if (!_canvas) return;
     _ctx = _canvas.getContext('2d');
   }
+  const img = document.getElementById('video-feed');
 
   // ── Dibujar una detección ───────────────────────────────────────────────────
   // app.js llama a esto cada vez que llega una detección nueva del WebSocket.

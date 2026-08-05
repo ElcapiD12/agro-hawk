@@ -252,9 +252,9 @@ class Detector:
         Devuelve detecciones aleatorias para desarrollo y demostración.
         Simula el comportamiento real del modelo con probabilidades realistas.
         """
-        # Solo detectar algo el 15% de los frames analizados
+        # Solo detectar algo el 4% de los frames analizados
         # (en un campo sano la mayoría de frames no tienen enfermedad)
-        if random.random() > 0.15:
+        if random.random() > 0.04:
             return []
 
         # Obtener enfermedades válidas para este cultivo

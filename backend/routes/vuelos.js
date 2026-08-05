@@ -30,6 +30,16 @@ router.post('/', verificarToken, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'zona_id y crop_type son requeridos.' });
     }
 
+    // Cerrar cualquier vuelo "huérfano" antes de crear uno nuevo —
+    // pasa cuando el navegador se cerró/recargó a media captura sin
+    // pasar por /finalizar o /abortar.
+    const vueloHuerfano = await db.obtenerVueloActivo();
+    if (vueloHuerfano) {
+      console.warn(`[Vuelos] Cerrando vuelo huérfano ${vueloHuerfano.id} antes de iniciar uno nuevo`);
+      await db.abortarVuelo(vueloHuerfano.id);
+      stream.desconectar();
+    }
+
     const vuelo = await db.crearVuelo({
       zona_id,
       piloto_id:     req.usuario.id,

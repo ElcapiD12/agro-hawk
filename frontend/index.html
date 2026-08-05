@@ -25,7 +25,15 @@
         <button id="btn-login" class="btn btn-primary">Ingresar</button>
         <p id="login-error" class="error-msg hidden"></p>
       </div>
+      
     </div>
+    <div id="countdown-display" style="
+  display:none; position:fixed; inset:0; z-index:2000;
+  align-items:center; justify-content:center;
+  font-size:120px; font-weight:bold; color:var(--accent);
+  background:rgba(0,0,0,0.6);
+"></div>
+
   </div>
 
   <!-- ── PANTALLA: CAMBIO DE CONTRASEÑA OBLIGATORIO ───────────────────────── -->
@@ -231,16 +239,19 @@
         </div>
       </section><!-- /view-sensores -->
 
-      <!-- ── VISTA: REPORTES ───────────────────────────────────────────────── -->
-      <section id="view-reportes" class="view hidden">
-        <div class="view-header">
-          <h2 class="view-title">Reportes</h2>
-          <button id="btn-cargar-reportes" class="btn btn-primary">↻ Actualizar</button>
-        </div>
-        <div id="reportes-lista" class="reportes-grid">
-          <p class="no-data centered">Cargando reportes...</p>
-        </div>
-      </section><!-- /view-reportes -->
+      <!-- ── VISTA: REPORTES Y SEGUIMIENTO AGRONÓMICO ───────────────────────── -->
+<section id="view-reportes" class="view hidden">
+  <div class="view-header">
+    <div style="max-width:920px; margin:0 auto;">
+    <h2 class="view-title">REPORTES Y SEGUIMIENTO AGRONÓMICO</h2></div>
+    <button id="btn-cargar-reportes" class="btn btn-primary">↻ Actualizar</button>
+  </div>
+  
+  <!-- Contenedor único donde ReportModule inyectará la vista completa -->
+  <div id="reportes-container">
+    <div class="loading-state">Cargando reportes e historial por cultivo...</div>
+  </div>
+</section><!-- /view-reportes -->
 
       <!-- ── VISTA: ZONAS ──────────────────────────────────────────────────── -->
       <section id="view-zonas" class="view hidden">
@@ -301,7 +312,7 @@
     window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5vaG53aWN0bHptcnlvbXd6bXFwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwMDAwNzAsImV4cCI6MjA5NTU3NjA3MH0.7lt70kDqykfdeGuMkFecaBA37Vq-I-zgZxhWYZfnNl0";
     window.BACKEND_URL       = "http://localhost:3000";
   </script>
-
+  <script src="js/simulador.js"></script>
   <script src="js/api.js"></script>
   <script src="js/websocket.js"></script>
   <script src="js/videoFeed.js"></script>

@@ -24,6 +24,17 @@ async function crearVuelo({ zona_id, piloto_id, crop_type, bateria_inicio }) {
   return data;
 }
 
+// ── Vuelos (agregar junto a las demás funciones de vuelos) ───────────────────
+async function obtenerVueloActivo() {
+  const { data, error } = await supabase
+    .from('vuelos')
+    .select('id, zona_id, estado')
+    .eq('estado', 'activo')
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 async function finalizarVuelo(vuelo_id, bateria_fin) {
   const { data, error } = await supabase
     .from('vuelos')
@@ -150,6 +161,7 @@ module.exports = {
   finalizarVuelo,
   abortarVuelo,
   obtenerVuelos,
+  obtenerVueloActivo, 
   guardarDeteccion,
   obtenerDeteccionesPorVuelo,
   guardarLecturaSensor,

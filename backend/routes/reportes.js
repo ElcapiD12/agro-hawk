@@ -7,39 +7,54 @@ const { supabase } = require('../services/supabaseService');
 // ── GET /reportes — listar todos los reportes ────────────────────────────────
 router.get('/', verificarToken, async (req, res) => {
   try {
-    let vueloIds = null;
-
-    if (req.usuario.rol !== 'admin') {
-      const { data: vuelosZona, error: errZona } = await supabase
-        .from('vuelos')
-        .select('id')
-        .eq('zona_id', req.usuario.zona_id);
-
-      if (errZona) throw errZona;
-      vueloIds = vuelosZona.map(v => v.id);
-
-      if (vueloIds.length === 0) {
-        return res.json({ ok: true, alertas: [] }); // sin vuelos en su zona, sin alertas
-      }
-    }
-
     let query = supabase
-      .from('alertas')
-      .select('*')
-      .order('timestamp', { ascending: false })
-      .limit(50);
+      .from('reportes')
+      .select(`
+        *,
+        vuelos (
+          id,
+          inicio,
+          fin,
+          crop_type,
+          zonas ( id, nombre, hectareas ),
+          lecturas_sensores ( temperatura, humedad_aire, humedad_suelo )
+        )
+      `)
+      .order('generado_en', { ascending: false });
 
-    if (vueloIds) {
-      query = query.in('vuelo_id', vueloIds);
+    if (req.usuario.rol !== 'admin' && req.usuario.zona_id) {
+      // Filtrar por zona asignada si no es admin
+      query = query.eq('vuelos.zona_id', req.usuario.zona_id);
     }
 
-    const { data, error } = await query;
+    const { data: reportes, error } = await query;
     if (error) throw error;
 
-    res.json({ ok: true, alertas: data });
+    // Agrupar reportes por Zona / Cultivo para el seguimiento histórico
+    const historialPorZona = {};
+
+    reportes.forEach(r => {
+      const zonaNombre = r.vuelos?.zonas?.nombre || 'Zona General';
+      if (!historialPorZona[zonaNombre]) {
+        historialPorZona[zonaNombre] = {
+          zona_id: r.vuelos?.zonas?.id,
+          zona_nombre: zonaNombre,
+          crop_type: r.vuelos?.crop_type || 'fresa',
+          reportes: []
+        };
+      }
+      historialPorZona[zonaNombre].reportes.push(r);
+    });
+
+    res.json({ 
+      ok: true, 
+      reportes,               // Formato plano (para lista cronológica)
+      historialPorZona        // Formato agrupado por cultivo/zona
+    });
+
   } catch (err) {
-    console.error('[Alertas] Excepción:', err);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    console.error('[Reportes] Excepción:', err);
+    res.status(500).json({ ok: false, error: 'Error interno al consultar reportes' });
   }
 });
 

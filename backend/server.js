@@ -138,4 +138,16 @@ server.listen(PORT, () => {
   `);
 });
 
+// en supabaseService.js — nueva función
+async function obtenerVueloActivo() {
+  const { data, error } = await supabase
+    .from('vuelos')
+    .select('id, zona_id, estado')
+    .eq('estado', 'activo')
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
 module.exports = { app, server };

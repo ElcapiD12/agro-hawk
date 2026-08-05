@@ -91,35 +91,11 @@ async function desactivarUsuario(userId) {
   // Obtener el perfil extendido del usuario (nombre, rol, zona)
 // Se llama justo después de autenticarse con Supabase
 async function obtenerPerfilUsuario(userId) {
-  // Usamos el cliente que ya existe en app.js
-  // en lugar de crear uno nuevo
   if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
     throw new Error('Configuración de Supabase no encontrada');
   }
 
-  // Validar configuración
-  if (
-    typeof window.SUPABASE_URL !== 'string' ||
-    window.SUPABASE_URL.trim() === ''
-  ) {
-    throw new Error('SUPABASE_URL no está configurada correctamente.');
-  }
-
-  if (
-    typeof window.SUPABASE_ANON_KEY !== 'string' ||
-    window.SUPABASE_ANON_KEY.trim() === ''
-  ) {
-    throw new Error('SUPABASE_ANON_KEY no está configurada correctamente.');
-  }
-
-  const { createClient } = window.supabase;
-
-  const sb = createClient(
-    window.SUPABASE_URL,
-    window.SUPABASE_ANON_KEY
-  );
-
-    const { data, error } = await window._supabaseClient
+  const { data, error } = await window._supabaseClient
     .from('usuarios')
     .select('nombre, rol, zona_id, contrasena_temporal')
     .eq('id', userId)
@@ -169,7 +145,9 @@ async function obtenerPerfilUsuario(userId) {
   // ─────────────────────────────────────────────────────────────────────────
   // SENSORES
   // ─────────────────────────────────────────────────────────────────────────
-
+async function obtenerCondiciones() {
+  return await _get('/sensores/condiciones'); 
+}
   // Obtener la última lectura de sensores de un vuelo
   async function obtenerUltimaLectura(vueloId) {
     const res = await _get(`/sensores/ultima/${vueloId}`);
@@ -180,11 +158,14 @@ async function obtenerPerfilUsuario(userId) {
   // REPORTES
   // ─────────────────────────────────────────────────────────────────────────
 
-  // Obtener todos los reportes
-  async function obtenerReportes() {
-    const res = await _get('/reportes');
-    return res.data;
-  }
+  // Obtener todos los reportes y el historial por zona
+async function obtenerReportes() {
+  const res = await _get('/reportes'); 
+  
+  // Si el backend responde con { ok: true, reportes: [...], historialPorZona: {...} }
+  // retornamos el objeto completo 'res'. Si no, retornamos 'res' directamente.
+  return res; 
+}
 
   // Obtener detalle completo de un reporte (incluye detecciones y sensores)
   async function obtenerReporte(reporteId) {
@@ -247,6 +228,7 @@ async function obtenerPerfilUsuario(userId) {
     obtenerVuelos,
     obtenerDetecciones,
     obtenerUltimaLectura,
+    obtenerCondiciones,
     obtenerReportes,
     obtenerReporte,
     revisarReporte,

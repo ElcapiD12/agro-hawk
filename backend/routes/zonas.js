@@ -83,4 +83,22 @@ router.get('/:id/historial', verificarToken, async (req, res) => {
   }
 });
 
+async function cargarZonasEnSelect() {
+  const res = await fetch(`${window.BACKEND_URL}/api/zonas`, {
+    headers: { Authorization: `Bearer ${window.APP_STATE.token}` }
+  });
+  const { data } = await res.json();
+
+  const select = document.getElementById('select-zona');
+  select.innerHTML = '<option value="">Seleccionar zona...</option>' +
+    data.map(z => `
+      <option value="${z.id}"
+        data-crop-type="${z.crop_type}"
+        data-num-surcos="${z.num_surcos}"
+        data-nombre="${z.nombre}">
+        ${z.nombre} (${z.crop_type})
+      </option>
+    `).join('');
+}
+
 module.exports = router;

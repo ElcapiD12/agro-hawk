@@ -9,29 +9,22 @@
 
 Agro Hawk es un sistema de monitoreo agrícola que combina un dron con visión artificial e inteligencia artificial para detectar enfermedades en cultivos de **fresa y tomate** en tiempo real.
 
-El sistema captura video aéreo del cultivo, analiza cada frame con un modelo YOLOv8 entrenado específicamente para detectar enfermedades, y muestra los resultados en un dashboard web en tiempo real — junto con datos ambientales de una estación base en campo.
+El sistema captura video aéreo del cultivo, analiza cada frame con un modelo YOLOv8 entrenado específicamente para detectar enfermedades, y muestra los resultados en un dashboard web interactivo en tiempo real — integrando análisis de causa raíz agronómica, gráficas de tendencia ambiental/afectación y lecturas de una estación base en campo.
 
 ---
-👥 Equipo
-Integrante                 Carrera                             Rol
 
-Diego Emanuel        Desarrollo de Software     Arquitectura, Backend, Frontend, IA
-Guerrero Ramírez 
+## 👥 Equipo
 
-Eric Giobanni        Mecatrónica                Hardware, base de control, integración física
-Lara Aguirre
+| Integrante                           | Carrera                  | Rol |
 
-Brandon de Jesús    Electromovilidad           Sistema eléctrico, gestión de energía
-Regalado Piña
+| **Diego Emanuel Guerrero Ramírez**   | Desarrollo de Software   | Arquitectura, Backend, Frontend, IA |
+| **Eric Giobanni Lara Aguirre**       | Mecatrónica              | Hardware, base de control, integración física |
+| **Brandon de Jesús Regalado Piña**   | Electromovilidad         | Sistema eléctrico, gestión de energía |
+| **Alissandra Gutiérrez Ávila**       | Nanotecnología           | Sensores, marco teórico nanotecnología |
+| **Jazmín Esmeralda Jara de la Cruz** | Negocios Internacionales | Análisis de mercado, sustentabilidad |
+| **Cristian Daniel Dimas**            | Negocios Internacionales | Viabilidad económica, modelo de negocio |
 
-Alissandra Gutiérrez Nanotecnología             Sensores, marco teórico nanotecnología
-Ávila 
-
-Jazmín Esmeralda     Negocios Internacionales    Análisis de mercado, sustentabilidad
-Jara de la Cruz
-
-Cristian Daniel      Negocios Internacionales   Viabilidad económica, modelo de negocio
-Dimas
+---
 
 ## 🏗️ Arquitectura del sistema
 
@@ -54,14 +47,14 @@ Dimas
 
 ### Capas del sistema
 
-| Capa | Tecnología | Descripción |
-|---|---|---|
-| Hardware | ESP32, Arduino | Base de control con sensores ambientales |
-| Stream | Ourlife M10 / ESP32-CAM | Captura y transmisión de video |
-| Backend | Node.js + Express + WebSocket | API REST y comunicación en tiempo real |
-| IA | Python + Flask + YOLOv8 | Detección de enfermedades en imágenes |
-| Base de datos | Supabase (PostgreSQL) | Almacenamiento y autenticación |
-| Frontend | HTML + CSS + JavaScript | Dashboard de monitoreo |
+| Capa              | Tecnología                           | Descripción |
+
+| **Hardware**      | ESP32, Arduino                       | Base de control con sensores ambientales (humedad, temperatura, lluvia, viento) |
+| **Stream**        | Ourlife M10 / ESP32-CAM              | Captura y transmisión de video aéreo |
+| **Backend**       | Node.js + Express + WebSocket        | API REST, orquestación y comunicación bidireccional en tiempo real |
+| **IA**            | Python + Flask + YOLOv8              | Detección de patologías e interferencias fitosanitarias |
+| **Base de datos** | Supabase (PostgreSQL)                | Almacenamiento, relaciones RLS y autenticación JWT |
+| **Frontend**      | HTML5 + CSS3 + JS (Vanilla) + Canvas | Dashboard modular compacto, monitoreo continuo y reporte agronómico |
 
 ---
 
@@ -77,8 +70,8 @@ agro-hawk/
 │   ├── routes/
 │   │   ├── vuelos.js             # CRUD de vuelos
 │   │   ├── sensores.js           # Recepción de lecturas del ESP32
-│   │   ├── reportes.js           # Gestión de reportes
-│   │   └── zonas.js              # Gestión de zonas de cultivo
+│   │   ├── reportes.js           # Gestión de reportes y diagnóstico
+│   │   └── zonas.js              # Gestión de zonas de cultivo y ranchos
 │   ├── services/
 │   │   ├── supabaseService.js    # Capa de acceso a datos
 │   │   ├── streamService.js      # Captura del stream del dron
@@ -88,25 +81,31 @@ agro-hawk/
 │   └── .env.example
 ├── frontend/
 │   ├── css/
-│   │   └── styles.css            # Tema industrial verde oscuro
+│   │   └── styles.css            # Tema industrial cibernético/oscuro
 │   ├── js/
-│   │   ├── app.js                # Coordinador principal
-│   │   ├── api.js                # Peticiones HTTP al backend
-│   │   ├── websocket.js          # Conexión en tiempo real
+│   │   ├── app.js                # Coordinador principal del dashboard
+│   │   ├── api.js                # Client HTTP para consumo de backend
+│   │   ├── websocket.js          # Conexión y subscripción en tiempo real
 │   │   ├── videoFeed.js          # Renderizado del stream de video
-│   │   ├── sensorPanel.js        # Panel de datos ambientales
-│   │   ├── detectionOverlay.js   # Overlay de detecciones sobre el video
-│   │   └── reportModule.js       # Visualización de reportes
+│   │   ├── sensorPanel.js        # Panel de datos ambientales en vivo
+│   │   ├── detectionOverlay.js   # Bounding boxes de IA sobre el canvas
+│   │   └── reportModule.js       # Diagnóstico de Causa Raíz, Sparklines & Historial Desplegable
 │   └── index.html
 ├── ai-model/
-│   ├── detector.py               # Lógica del modelo YOLOv8
-│   ├── app.py                    # Servidor Flask (API del modelo)
+│   ├── detector.py               # Lógica de inferencia del modelo YOLOv8
+│   ├── app.py                    # Servidor Flask (API REST de inferencia)
 │   ├── train.py                  # Entrenamiento con Plant Village
 │   └── requirements.txt
-└── hardware/
-    └── base-station/
-        └── main.ino              # Código Arduino para el ESP32
 ```
+
+---
+
+## ⚡ Novedades y Mejoras Recientes en la Interfaz (UI/UX)
+
+* **Dashboard Agronómico Compacto (Layout a 2 Columnas):** Rediseño optimizado para pantallas de monitoreo que aprovecha el espacio horizontal, evitando tarjetas gigantes y mejorando la densidad de información.
+* **Diagnóstico de Causa Raíz Fitosanitaria:** Evaluación cualitativa automática que explica la razón ambiental/microclimática (humedad foliar, microclimas, cambios térmicos) detrás del nivel de afectación detectado.
+* **Gráfica de Tendencia Sparkline en Canvas:** Renderizado dinámico ultra ligero sin librerías externas para visualizar la evolución del porcentaje de afectación a lo largo de los vuelos registrados.
+* **Historial y Prescripción Desplegables (`<details>`):** Muestra por defecto solo el último escaneo y el análisis más reciente, manteniendo accesible el historial de vuelos anteriores mediante un acordeón interactivo que optimiza el espacio en pantalla.
 
 ---
 
@@ -116,22 +115,22 @@ agro-hawk/
 
 - Node.js 18+
 - Python 3.10+
-- Cuenta en [Supabase](https://supabase.com) (gratuita)
+- Cuenta en [Supabase](https://supabase.com)
 - Arduino IDE (para el ESP32)
 
 ### 1. Clonar el repositorio
 
-```bash
-git clone https://github.com/ElcapiD12/agro-hawk.git
+bash
+git clone [https://github.com/ElcapiD12/agro-hawk.git](https://github.com/ElcapiD12/agro-hawk.git)
 cd agro-hawk
-```
+
 
 ### 2. Configurar Supabase
+Crear un proyecto en supabase.com
 
-1. Crear un proyecto nuevo en [supabase.com](https://supabase.com)
-2. Ir a **SQL Editor** y ejecutar el siguiente SQL para crear las tablas:
+Ir a SQL Editor y ejecutar el script para crear la base de datos:
 
-```sql
+SQL
 create table usuarios (
   id uuid references auth.users(id) primary key,
   nombre text not null,
@@ -185,16 +184,6 @@ create table lecturas_sensores (
   lluvia boolean default false
 );
 
-create table waypoints (
-  id uuid primary key default gen_random_uuid(),
-  vuelo_id uuid references vuelos(id) on delete cascade,
-  orden int not null,
-  latitud float not null,
-  longitud float not null,
-  altitud float default 10,
-  ejecutado boolean default false
-);
-
 create table reportes (
   id uuid primary key default gen_random_uuid(),
   vuelo_id uuid references vuelos(id),
@@ -206,131 +195,82 @@ create table reportes (
   estado text check (estado in ('pendiente', 'revisado')) default 'pendiente'
 );
 
--- Habilitar Row Level Security
+-- Habilitar RLS
 alter table vuelos enable row level security;
 create policy "agronomo_sus_vuelos" on vuelos
   for select using (
     auth.uid() in (select id from usuarios where rol = 'admin')
     or zona_id in (select zona_id from usuarios where id = auth.uid())
   );
-```
+
+  Obtener las llaves de API en Settings → API (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY).
 
 3. Ir a **Settings → API** y copiar:
    - `Project URL` → `SUPABASE_URL`
    - `anon public` → `SUPABASE_ANON_KEY`
    - `service_role` → `SUPABASE_SERVICE_KEY`
 
-### 3. Configurar el Backend
+### 3. Configurar Backend, IA y Frontend
+Backend:
 
-```bash
+Bash
 cd backend
 npm install
 cp .env.example .env
-```
+# Configurar variables de entorno en .env
+Modelo IA:
 
-Editar `.env` con tus credenciales:
-
-```env
-PORT=3000
-SUPABASE_URL=https://tu-proyecto.supabase.co
-SUPABASE_SERVICE_KEY=tu-service-role-key
-INFERENCE_URL=http://localhost:5000/detect
-SENSOR_API_KEY=agro-hawk-sensor-key-2024
-```
-
-### 4. Configurar el modelo de IA
-
-```bash
+Bash
 cd ai-model
 pip install -r requirements.txt
-```
+Frontend:
+Verificar las credenciales en frontend/index.html:
 
-> **Nota:** En la primera ejecución el sistema corre en **modo demo** automáticamente — genera detecciones simuladas para poder probar el dashboard sin el modelo entrenado.
-
-Para entrenar el modelo con datos reales:
-1. Descargar [Plant Village](https://www.kaggle.com/datasets/emmarex/plantdisease) de Kaggle
-2. Descomprimir y renombrar la carpeta a `plant_village` dentro de `ai-model/`
-3. Ejecutar: `python train.py`
-
-### 5. Configurar el Frontend
-
-Editar `frontend/index.html` y reemplazar las variables de configuración:
-
-```javascript
-window.SUPABASE_URL      = "https://tu-proyecto.supabase.co";
+JavaScript
+window.SUPABASE_URL     = "[https://tu-proyecto.supabase.co](https://tu-proyecto.supabase.co)";
 window.SUPABASE_ANON_KEY = "tu-anon-key";
-window.BACKEND_URL       = "http://localhost:3000";
-```
+window.BACKEND_URL      = "http://localhost:3000";
+▶️ Ejecución del Sistema
+Abre 3 terminales:
 
-### 6. Configurar el ESP32
-
-1. Abrir `hardware/base-station/main.ino` en Arduino IDE
-2. Instalar las librerías requeridas:
-   - `DHT sensor library` (Adafruit)
-   - `ArduinoJson`
-3. Editar las credenciales WiFi y la URL del backend
-4. Cargar al ESP32
-
----
-
-## ▶️ Levantar el sistema
-
-Abrir **3 terminales** simultáneamente:
-
-```bash
-# Terminal 1 — Modelo de IA
+Bash
+# Terminal 1 — Servicio de IA (Flask + YOLOv8)
 cd ai-model
 python app.py
 
-# Terminal 2 — Backend
+# Terminal 2 — Backend API + WebSocket (Node.js)
 cd backend
 npm run dev
 
-# Terminal 3 — Frontend
-# Abrir frontend/index.html en el navegador
-# O usar Live Server de VS Code (recomendado)
-```
+# Terminal 3 — Frontend Dashboard
+# Servir con Live Server de VS Code o abrir directamente index.html
 
-Verificar que todo está corriendo:
-- IA: [http://localhost:5000/health](http://localhost:5000/health)
-- Backend: [http://localhost:3000/api/health](http://localhost:3000/api/health)
-- Frontend: abrir `index.html` en el navegador
-
----
 
 ## 🔌 API REST
 
-| Método | Endpoint | Descripción | Auth |
-|     ---|       ---|          ---|   ---|
-| GET | `/api/health` | Estado del servidor | No |
-| POST | `/api/vuelos` | Iniciar vuelo | Sí |
-| GET | `/api/vuelos` | Listar vuelos | Sí |
-| PATCH | `/api/vuelos/:id/finalizar` | Finalizar vuelo | Sí |
-| PATCH | `/api/vuelos/:id/abortar` | Abortar vuelo | Sí |
-| GET | `/api/vuelos/:id/detecciones` | Detecciones de un vuelo | Sí |
-| POST | `/api/sensores` | Enviar lectura (ESP32) | API Key |
-| GET | `/api/sensores/ultima/:id` | Última lectura | Sí |
-| GET | `/api/reportes` | Listar reportes | Sí |
-| GET | `/api/reportes/:id` | Detalle de reporte | Sí |
-| PATCH | `/api/reportes/:id/revisar` | Marcar revisado | Admin |
-| GET | `/api/zonas` | Listar zonas | Sí |
-| POST | `/api/zonas` | Crear zona | Admin |
-| GET | `/api/zonas/:id/historial` | Historial de zona | Sí |
+Método  Endpoint                    Descripción                                Auth
+
+GET     |api/health                 Estado del servidor                         No
+POST    |api/vuelos                 Iniciar nuevo vuelo de monitoreo            Sí
+GET     |api/vuelos                 Obtener listado de vuelos                   Sí
+PATCH   |api/vuelos|:id|finalizar   Finalizar v/elo activo                      Sí
+POST    |api/sensores               Recibir datos de la estación base (ESP32)   API Key
+GET     |api/reportes               Listar reportes y análi/is comparativos     Sí
+GET     |api/reportes|:id           Obtener detalle com/leto de un reporte      Sí
+GET     |api/zonas                  Listar zonas y ranchos reg/strados          Sí
 
 ---
 
 ## 🦠 Enfermedades detectadas
 
-| Cultivo | Enfermedad | Condición favorable |
-|---|---|---|
-| Fresa | Botrytis (moho gris) | Humedad > 80%, temp 15-25°C |
-| Fresa | Oidio (cenicilla) | Temp > 25°C, humedad baja |
-| Fresa | Antracnosis | Lluvia + temperatura alta |
-| Fresa | Mancha angular | Humedad excesiva |
-| Tomate | Tizón tardío | Humedad alta + temp fresca |
-| Tomate | Fusarium | Suelo húmedo, mal drenaje |
-| Tomate | Mosca blanca | Temperatura alta |
-| Tomate | Mancha bacteriana | Lluvia + viento |
+Cultivo       Enfermedad/Patología    Condición Ambiental Crítica
+
+Fresa         Botrytis (moho gris)    Humedad foliar > 80%, Temp 15-25°C
+Fresa         Oidio (cenicilla)       Temperatura > 25°C, Humedad baja
+Fresa         Antracnosis             Lluvia + Temperatura elevada
+Tomate        Tizón tardío            Humedad alta + Temperatura fresca
+Tomate        Fusarium                Suelo saturado, drenaje deficiente
+Tomate        Mosca blanca            Alta temperatura en invernadero
 
 ---
 
@@ -343,37 +283,34 @@ Verificar que todo está corriendo:
 
 ---
 
-## 🔮 Roadmap — Fase 2
+## invernadero🔮 Roadmap — Fase 2
 
-- [ ] Vuelo autónomo por waypoints (requiere dron compatible con MAVLink)
-- [ ] Módulo de recomendación de fertilizante basado en datos de suelo
-- [ ] Integración con nanosensores de nutrientes
-- [ ] App móvil para alertas en campo
-- [ ] Mapa de calor georreferenciado por vuelo
+[x] Rediseño de interfaz compacta con análisis de causa raíz.
+[x] Integración de gráficos nativos en Canvas para seguimiento histórico.
+[ ] Vuelo autónomo por waypoints (soporte MAVLink / ArduPilot).
+[ ] Módulo de recomendación de nutrición/fertilización según datos de suelo.
+[ ] Mapa de calor (Heatmap) georreferenciado por zona y vuelo.
 
 ---
 
 ## 📚 Tecnologías utilizadas
 
-**Backend:** Node.js, Express, WebSocket (ws), Supabase JS
+Backend: Node.js, Express, WebSocket (ws), Supabase JS.
 
-**Frontend:** HTML5, CSS3, JavaScript (Vanilla), Supabase CDN
+Frontend: HTML5, CSS3 Custom Properties, JavaScript ES6+, HTML5 Canvas.
 
-**IA:** Python 3, Flask, YOLOv8 (Ultralytics), OpenCV, NumPy
+IA & Visión: Python 3, Flask, YOLOv8 (Ultralytics), OpenCV, NumPy.
 
-**Hardware:** ESP32, Arduino IDE, DHT22, FC-28, YL-83
+Hardware: ESP32, Arduino IDE, Sensores DHT22, FC-28, Anemómetro.
 
-**Base de datos:** Supabase (PostgreSQL) con Row Level Security
+Base de Datos: Supabase (PostgreSQL) con RLS (Row Level Security).
 
-**Control de versiones:** Git + GitHub
+Control de versiones: Git + GitHub
 
 ---
 
 ## 📄 Licencia
 
-Proyecto académico desarrollado para UTMa — Aguascalientes, México.
+Proyecto académico e integrador desarrollado para la Universidad Tecnológica Metropolitana de Aguascalientes (UTMA) — Aguascalientes, México.
 
----
-
-*Agro Hawk — Tecnología al servicio del campo mexicano* 🌱
-
+Agro Hawk — Tecnología al servicio del campo mexicano 🌱

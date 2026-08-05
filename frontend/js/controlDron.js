@@ -347,36 +347,32 @@ const ControlDron = (() => {
   }
 
   // ── Actualizar telemetría simulada ────────────────────────────────────────
-  function _actualizarTelemetria(frame) {
-    // Solo actualizar cada 30 frames para no ser tan agresivo
-    if (frame % 30 !== 0) return;
+  async function _actualizarTelemetria(frame) {
+  if (frame % 30 !== 0) return;
 
-    // Batería baja lentamente
-    _telemetria.bateria = Math.max(0, 100 - (frame / 300));
-
-    // Velocidad varía ligeramente
-    _telemetria.velocidad = (4.5 + Math.sin(frame / 20) * 0.8).toFixed(1);
-
-    // Altitud oscila alrededor de 6 metros
-    _telemetria.altitud = (6 + Math.sin(frame / 15) * 0.5).toFixed(1);
-
-    const bat = Math.round(_telemetria.bateria);
-    const batEl = document.getElementById('cd-bateria');
-    if (batEl) {
-      batEl.textContent = bat + '%';
-      batEl.style.color = bat < 30
-        ? 'var(--danger)'
-        : bat < 50
-        ? 'var(--amber)'
-        : 'var(--accent)';
-    }
-
-    const velEl = document.getElementById('cd-velocidad');
-    if (velEl) velEl.textContent = _telemetria.velocidad + ' m/s';
-
-    const altEl = document.getElementById('cd-altitud');
-    if (altEl) altEl.textContent = _telemetria.altitud + ' m';
+  try {
+    const res = await fetch('http://localhost:8080/telemetry');
+    const data = await res.json();
+    _telemetria.bateria   = data.bateria;
+    _telemetria.velocidad = data.vel.toFixed(1);
+    _telemetria.altitud   = data.alt.toFixed(1);
+  } catch (err) {
+    return; // si el simulador de cámara no corre, no rompe el panel
   }
+
+  const bat = Math.round(_telemetria.bateria);
+  const batEl = document.getElementById('cd-bateria');
+  if (batEl) {
+    batEl.textContent = bat + '%';
+    batEl.style.color = bat < 30 ? 'var(--danger)' : bat < 50 ? 'var(--amber)' : 'var(--accent)';
+  }
+
+  const velEl = document.getElementById('cd-velocidad');
+  if (velEl) velEl.textContent = _telemetria.velocidad + ' m/s';
+
+  const altEl = document.getElementById('cd-altitud');
+  if (altEl) altEl.textContent = _telemetria.altitud + ' m';
+}
 
   // ── Actualizar frame de cámara desde el WebSocket ─────────────────────────
   // app.js llama a esto cuando llega un frame tipo 'frame' del WebSocket

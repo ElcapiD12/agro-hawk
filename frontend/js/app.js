@@ -219,19 +219,50 @@ async function _iniciarVuelo() {
     return;
   }
 
-  // Leer crop_type desde el data attribute de la opción seleccionada
   const opcion    = document.getElementById('select-zona').selectedOptions[0];
   const crop_type = opcion.dataset.crop || 'fresa';
 
+  const btnIniciar = document.getElementById('btn-iniciar-vuelo');
+  if (btnIniciar.disabled) return; // evita doble clic
+  btnIniciar.disabled = true;
+  btnIniciar.textContent = 'Verificando condiciones...';
+
   try {
+    // ── Precheck de sensores reales ─────────────────────────────────────
+    const cond = await API.obtenerCondiciones();
+
+    if (!cond.apto) {
+      const alarma = new Audio('/sounds/abort.mp3');
+      alarma.play().catch(() => {});
+      SensorPanel.manejarAlertaWS({
+        tipo: 'viento_alto',
+        mensaje: 'Vuelo abortado: ' + (cond.razones ? cond.razones.join(' ') : (cond.razon || 'condiciones no aptas')),
+        campo: crop_type
+      });
+      return;
+    }
+
+    // ── Cuenta regresiva ─────────────────────────────────────────────────
+    btnIniciar.textContent = 'Despegando...';
+    await _cuentaRegresiva(5);
+
+    // ── Crear el vuelo ──────────────────────────────────────────────────
     const vuelo = await API.iniciarVuelo({ zona_id, crop_type, bateria_inicio: 100 });
 
     STATE.vueloActivo = vuelo;
     STATE.vueloId     = vuelo.id;
     STATE.detecciones = [];
 
-    // Cambiar botones: ocultar Iniciar, mostrar Finalizar y Abortar
-    document.getElementById('btn-iniciar-vuelo').classList.add('hidden');
+    // ── Conectar el feed de cámara simulado ─────────────────────────────
+    const videoFeed = document.getElementById('video-feed');
+    const videoPh   = document.getElementById('video-placeholder');
+    const videoSrc  = document.getElementById('video-source');
+    videoFeed.src = 'http://localhost:8080/video';
+    videoFeed.style.display = 'block';
+    if (videoPh) videoPh.style.display = 'none';
+    if (videoSrc) videoSrc.textContent = 'SIMULADO';
+
+    btnIniciar.classList.add('hidden');
     document.getElementById('btn-finalizar-vuelo').classList.remove('hidden');
     document.getElementById('btn-abortar-vuelo').classList.remove('hidden');
     document.getElementById('select-zona').disabled = true;
@@ -243,7 +274,33 @@ async function _iniciarVuelo() {
   } catch (err) {
     console.error('[App] Error al iniciar vuelo:', err);
     alert('Error al iniciar el vuelo. Verifica la conexión con el servidor.');
+  } finally {
+    btnIniciar.disabled = false;
+    btnIniciar.textContent = '▶ Iniciar Vuelo';
   }
+}
+
+function _cuentaRegresiva(segundos) {
+  return new Promise(resolve => {
+    const el = document.getElementById('countdown-display');
+    let n = segundos;
+    el.style.display = 'flex';
+    el.textContent = n;
+
+    const beep = new Audio('/sounds/beep.mp3');
+    beep.play().catch(() => {});
+
+    const interval = setInterval(() => {
+      n--;
+      if (n <= 0) {
+        clearInterval(interval);
+        el.style.display = 'none';
+        resolve();
+      } else {
+        el.textContent = n;
+      }
+    }, 1000);
+  });
 }
 
 async function _finalizarVuelo() {
@@ -291,6 +348,14 @@ function _resetearEstadoVuelo() {
 
   document.getElementById('vuelo-info').innerHTML = '<p class="no-data">Sin vuelo activo</p>';
 
+  // ← agregar: limpiar el feed de video simulado
+  const videoFeed = document.getElementById('video-feed');
+  const videoPh   = document.getElementById('video-placeholder');
+  const videoSrc  = document.getElementById('video-source');
+  if (videoFeed) { videoFeed.src = ''; videoFeed.style.display = 'none'; }
+  if (videoPh)   videoPh.style.display = 'flex';
+  if (videoSrc)  videoSrc.textContent = '--';
+
   VideoFeed.detener();
   ControlDron.detener();
   _limpiarDetecciones();
@@ -332,6 +397,10 @@ function _manejarMensajeWS(mensaje) {
     case 'pong':
       // Respuesta al ping — la conexión está viva
       break;
+    case 'vuelo_abortado':
+  Simulador.manejarAbortoRemoto(mensaje.data);
+  break;
+
   }
 }
 
@@ -433,11 +502,20 @@ async function _cargarZonas() {
 }
 
 async function _cargarReportes() {
+  console.log('[DEBUG] _cargarReportes fue llamada');
   try {
-    const reportes = await API.obtenerReportes();
-    ReportModule.renderizarLista(reportes);
+    // 1. Ahora 'respuesta' contiene { ok, reportes, historialPorZona }
+    const respuesta = await API.obtenerReportes();
+
+    // 2. Le pasamos toda la respuesta a la vista
+    ReportModule.renderizarVista(respuesta);
+
   } catch (err) {
     console.error('[App] Error al cargar reportes:', err);
+    const contenedor = document.getElementById('reportes-container');
+    if (contenedor) {
+      contenedor.innerHTML = `<div class="empty-state">Error al cargar los reportes. Consulta la consola.</div>`;
+    }
   }
 }
 
