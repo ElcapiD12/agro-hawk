@@ -48,12 +48,15 @@ const ReportModule = (() => {
       const pctUltimo = ultimoReporte.porcentaje_afectado || 0;
       const pctPrevio = reporteAnterior ? (reporteAnterior.porcentaje_afectado || 0) : pctUltimo;
       const dif = (pctUltimo - pctPrevio).toFixed(1);
+      const urgencia = _calcularUrgencia(pctUltimo, parseFloat(dif));
+      const confianzaPromedio = _calcularConfianzaPromedio(ultimoReporte);
 
       let tendenciaBadge = dif < 0 
         ? `<span style="background:rgba(34,197,94,0.15); color:#4ade80; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600;">📉 Mejorando (${dif}%)</span>`
         : dif > 0 
           ? `<span style="background:rgba(239,68,68,0.15); color:#f87171; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600;">🚨 Empeorando (+${dif}%)</span>`
           : `<span style="background:rgba(245,158,11,0.15); color:#fbbf24; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600;">⚖️ Estabilizado</span>`;
+          
 
       const diagnosticoDetallado = _generarAnalisisCausal(ultimoReporte);
 
@@ -66,41 +69,55 @@ const ReportModule = (() => {
               <h3 style="font-size:16px; color:var(--accent); margin:0; font-weight:700; text-transform:uppercase;">${grupo.crop_type} — ${grupo.zona_nombre}</h3>
               <small style="color:var(--text-muted); font-size:11px;">Último escaneo: ${_formatearFecha(ultimoReporte.generado_en)}</small>
             </div>
-            ${tendenciaBadge}
+            <div style="display:flex; gap:8px; align-items:center;">
+              ${tendenciaBadge}
+              <span style="background:${urgencia.bg}; color:${urgencia.color}; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600;">⏱ ${urgencia.texto}</span>
+            </div>
           </div>
 
-          <!-- Grid Compacto 2 Columnas -->
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
-            
-            <!-- Columna Izquierda: Métricas -->
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:rgba(0,0,0,0.25); padding:10px; border-radius:6px; text-align:center;">
-                <div>
-                  <span style="display:block; font-size:18px; font-weight:700; color:var(--text-primary);">${ultimoReporte.total_detecciones}</span>
-                  <span style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Detecciones</span>
+          <!-- NIVEL 1: ACCIÓN — siempre visible, primero -->
+          <div style="background:rgba(14,165,233,0.08); border:1px solid rgba(14,165,233,0.35); border-radius:8px; padding:12px 14px; margin-bottom:12px;">
+            <div style="display:flex; align-items:flex-start; gap:8px;">
+              <span style="font-size:16px; line-height:1;">🩹</span>
+              <div style="flex:1;">
+                <div style="font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:3px;">
+                  Qué hacer ahora
                 </div>
-                <div>
-                  <span style="display:block; font-size:18px; font-weight:700; color:${pctUltimo > 10 ? '#f87171' : 'var(--text-primary)'};">${pctUltimo.toFixed(1)}%</span>
-                  <span style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Afectación</span>
-                </div>
-                <div>
-                  <span style="display:block; font-size:18px; font-weight:700; color:var(--text-primary);">${grupo.reportes.length}</span>
-                  <span style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Vuelos</span>
-                </div>
-              </div>
-
-              <!-- Causa Raíz condensada -->
-              <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-light); border-radius:6px; padding:10px; flex:1;">
-                <div style="font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">
-                  🧠 Diagnóstico Causa Raíz
-                </div>
-                <p style="font-size:11.5px; color:var(--text-secondary); line-height:1.4; margin:0;">
-                  ${diagnosticoDetallado.razon}
+                <p style="font-size:13px; color:var(--text-primary); line-height:1.4; margin:0;">
+                  ${ultimoReporte.recomendacion || 'Sin acciones correctivas registradas.'}
                 </p>
               </div>
             </div>
+            <details style="margin-top:8px;">
+              <summary style="cursor:pointer; color:var(--text-muted); font-size:11px; font-weight:600; outline:none;">¿Por qué? →</summary>
+              <p style="font-size:11.5px; color:var(--text-secondary); line-height:1.4; margin:8px 0 0 0; padding-top:8px; border-top:1px solid var(--border-light);">
+                ${diagnosticoDetallado.razon}
+              </p>
+              ${confianzaPromedio !== null ? `
+              <p style="font-size:10.5px; color:var(--text-muted); margin:6px 0 0 0;">
+                 Confianza promedio del modelo: <b style="color:var(--text-secondary);">${confianzaPromedio.toFixed(0)}%</b>
+              </p>` : ''}
+            </details>
+          </div>
 
-            <!-- Columna Derecha: Gráfica de Tendencia -->
+          <!-- NIVEL 2: CONTEXTO — métricas + tendencia -->
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
+
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:rgba(0,0,0,0.25); padding:10px; border-radius:6px; text-align:center; align-content:center;">
+              <div>
+                <span style="display:block; font-size:18px; font-weight:700; color:var(--text-primary);">${ultimoReporte.total_detecciones}</span>
+                <span style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Detecciones</span>
+              </div>
+              <div>
+                <span style="display:block; font-size:18px; font-weight:700; color:${pctUltimo > 10 ? '#f87171' : 'var(--text-primary)'};">${pctUltimo.toFixed(1)}%</span>
+                <span style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Afectación</span>
+              </div>
+              <div>
+                <span style="display:block; font-size:18px; font-weight:700; color:var(--text-primary);">${grupo.reportes.length}</span>
+                <span style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Vuelos</span>
+              </div>
+            </div>
+
             <div style="background:rgba(0,0,0,0.25); border:1px solid var(--border-light); border-radius:6px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
               <div style="font-size:10.5px; font-weight:600; color:var(--text-primary); margin-bottom:4px; display:flex; justify-content:space-between;">
                 <span>📈 Tendencia de Afectación</span>
@@ -112,16 +129,6 @@ const ReportModule = (() => {
             </div>
 
           </div>
-
-          <!-- PRESCRIPCIÓN AGRONÓMICA (Desplegable fino) -->
-          <details style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:6px; padding:8px 12px; margin-bottom:8px;">
-            <summary style="cursor:pointer; color:var(--accent); font-size:12px; font-weight:600; outline:none;">
-               Ver Prescripción Agronómica Adaptativa (MIP)
-            </summary>
-            <div style="margin-top:8px; font-size:12px; color:var(--text-secondary); line-height:1.4; border-top:1px solid var(--border); padding-top:8px;">
-              ${ultimoReporte.recomendacion || 'Sin acciones correctivas registradas.'}
-            </div>
-          </details>
 
           <!-- DESPLEGABLE DE HISTORIAL (Muy discreto) -->
           <details style="background:rgba(0,0,0,0.2); border:1px solid var(--border); border-radius:6px; padding:8px 12px;">
@@ -180,16 +187,39 @@ const ReportModule = (() => {
     }
   }
 
+   function _calcularConfianzaPromedio(reporte) {
+    const detecciones = reporte.vuelos?.detecciones || [];
+    if (detecciones.length === 0) return null;
+    const suma = detecciones.reduce((acc, d) => acc + (d.confianza || 0), 0);
+    return (suma / detecciones.length) * 100;
+  }
+
+  function _calcularUrgencia(pct, dif) {
+    if (pct > 8 || dif > 1) {
+      return { texto: 'Actuar en menos de 24h', color: '#f87171', bg: 'rgba(239,68,68,0.15)' };
+    } else if (pct > 2 || dif > 0) {
+      return { texto: 'Actuar en 48–72h', color: '#fbbf24', bg: 'rgba(245,158,11,0.15)' };
+    } else {
+      return { texto: 'Monitoreo rutinario', color: '#4ade80', bg: 'rgba(34,197,94,0.15)' };
+    }
+  }
+
   function _dibujarGraficaTendencia(canvasId, reportes) {
     requestAnimationFrame(() => {
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      
-      const width = canvas.offsetWidth || 350;
-      const height = 70;
-      canvas.width = width;
-      canvas.height = height;
+
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.offsetWidth || 350;
+      const cssHeight = 70;
+
+      // Resolución real = tamaño visual * dpr (arregla el borroso)
+      canvas.width = cssWidth * dpr;
+      canvas.height = cssHeight * dpr;
+      canvas.style.width = cssWidth + 'px';
+      canvas.style.height = cssHeight + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const datos = [...reportes].reverse().map(r => r.porcentaje_afectado || 0);
       if (datos.length < 2) {
@@ -199,46 +229,44 @@ const ReportModule = (() => {
         return;
       }
 
-      const max = Math.max(...datos, 15);
-      const stepX = width / (datos.length - 1);
+      // Padding interno: la línea ya no toca los bordes (arregla el "estirado")
+      const padX = 14;
+      const padTop = 14;
+      const padBottom = 16;
+      const plotWidth = cssWidth - padX * 2;
+      const plotHeight = cssHeight - padTop - padBottom;
 
-      // Dibujar área con degradado bajo la línea
-      const fillGrad = ctx.createLinearGradient(0, 0, 0, height);
+      const max = Math.max(...datos, 15);
+      const stepX = datos.length > 1 ? plotWidth / (datos.length - 1) : 0;
+      const puntos = datos.map((val, i) => ({
+        x: padX + i * stepX,
+        y: padTop + plotHeight - (val / max) * plotHeight
+      }));
+
+      // Área con degradado
+      const fillGrad = ctx.createLinearGradient(0, 0, 0, cssHeight);
       fillGrad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
       fillGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
 
       ctx.beginPath();
-      datos.forEach((val, i) => {
-        const x = i * stepX;
-        const y = height - (val / max) * (height - 20) - 10;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.lineTo(width, height);
-      ctx.lineTo(0, height);
+      puntos.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.lineTo(puntos[puntos.length - 1].x, cssHeight - padBottom);
+      ctx.lineTo(puntos[0].x, cssHeight - padBottom);
       ctx.closePath();
       ctx.fillStyle = fillGrad;
       ctx.fill();
 
-      // Dibujar línea principal
+      // Línea principal
       ctx.beginPath();
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2;
-      datos.forEach((val, i) => {
-        const x = i * stepX;
-        const y = height - (val / max) * (height - 20) - 10;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
+      puntos.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
       ctx.stroke();
 
       // Puntos y etiquetas
-      datos.forEach((val, i) => {
-        const x = i * stepX;
-        const y = height - (val / max) * (height - 20) - 10;
-        
+      puntos.forEach((p, i) => {
         ctx.beginPath();
-        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
         ctx.fillStyle = '#0ea5e9';
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
@@ -247,7 +275,10 @@ const ReportModule = (() => {
 
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '9px sans-serif';
-        ctx.fillText(`${val.toFixed(1)}%`, x - 10, y - 6);
+        const label = `${datos[i].toFixed(1)}%`;
+        const labelW = ctx.measureText(label).width;
+        const clampedX = Math.min(Math.max(p.x - labelW / 2, 2), cssWidth - labelW - 2);
+        ctx.fillText(label, clampedX, p.y - 8);
       });
     });
   }

@@ -8,19 +8,19 @@ const { supabase } = require('../services/supabaseService');
 router.get('/', verificarToken, async (req, res) => {
   try {
     let query = supabase
-      .from('reportes')
-      .select(`
-        *,
-        vuelos (
-          id,
-          inicio,
-          fin,
-          crop_type,
-          zonas ( id, nombre, hectareas ),
-          lecturas_sensores ( temperatura, humedad_aire, humedad_suelo )
-        )
-      `)
-      .order('generado_en', { ascending: false });
+  .from('reportes')
+  .select(`
+    *,
+    vuelos (
+      inicio,
+      fin,
+      crop_type,
+      zonas ( nombre ),
+      detecciones ( confianza )
+    )
+  `)
+  .order('generado_en', { ascending: false })
+  .limit(50);
 
     if (req.usuario.rol !== 'admin' && req.usuario.zona_id) {
       // Filtrar por zona asignada si no es admin
