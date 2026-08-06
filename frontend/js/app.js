@@ -23,6 +23,11 @@ const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window._supabaseClient = supabaseClient; // ── Estado global ─────────────────────────────────────────────────────────────
 // Toda la información del momento actual vive aquí en un solo objeto.
 // Ningún otro archivo modifica esto directamente.
+const REFERENCIA_CULTIVO = {
+  fresa:  { distancia_surcos: [0.8, 1.0], altitud_vuelo: '3 - 4 metros', velocidad_monitoreo: '3 - 4 m/s' },
+  tomate: { distancia_surcos: [1.2, 1.6], altitud_vuelo: '6 - 8 metros', velocidad_monitoreo: '4 - 5 m/s' },
+};
+
 const STATE = {
   usuario:      null,   // Datos del usuario autenticado
   vueloActivo:  null,   // Datos del vuelo corriendo ahora
@@ -98,6 +103,30 @@ function _calcularHectareas() {
   }
 }
 
+function _actualizarRecomendacionZona() {
+  const crop = document.getElementById('zona-crop').value;
+  const ref  = REFERENCIA_CULTIVO[crop];
+  const el   = document.getElementById('zona-recomendacion');
+  if (!el || !ref) return;
+
+  el.innerHTML = `Referencia para <strong>${crop}</strong>: Distancia entre surcos <strong>${ref.distancia_surcos[0]}–${ref.distancia_surcos[1]} m</strong> · Altitud de vuelo <strong>${ref.altitud_vuelo}</strong> · Velocidad de monitoreo <strong>${ref.velocidad_monitoreo}</strong>`;
+
+  _validarDistanciaSurcos();
+}
+
+function _validarDistanciaSurcos() {
+  const crop  = document.getElementById('zona-crop').value;
+  const ref   = REFERENCIA_CULTIVO[crop];
+  const input = document.getElementById('zona-distancia-surcos');
+  const valor = parseFloat(input.value);
+
+  if (!ref || isNaN(valor)) { input.style.borderColor = ''; return; }
+
+  const [min, max] = ref.distancia_surcos;
+  const fueraDeRango = valor < min || valor > max;
+  input.style.borderColor = fueraDeRango ? 'var(--danger, #f87171)' : '';
+  input.title = fueraDeRango ? `Fuera del rango recomendado (${min}–${max} m para ${crop})` : '';
+}
 // ─────────────────────────────────────────────────────────────────────────────
 // AUTENTICACIÓN
 // ─────────────────────────────────────────────────────────────────────────────
@@ -311,9 +340,8 @@ async function _finalizarVuelo() {
   try {
     const resultado = await API.finalizarVuelo(STATE.vueloId);
 
-    // Mostrar un resumen rápido del reporte generado
-    ReportModule.mostrarReporteRapido(resultado.reporte);
     _resetearEstadoVuelo();
+    _cambiarVista('reportes'); // ← muestra el reporte recién generado directamente
 
     console.log('[App] Vuelo finalizado. Reporte:', resultado.reporte.id);
   } catch (err) {
@@ -501,6 +529,8 @@ async function _cargarZonas() {
   }
 }
 
+_actualizarRecomendacionZona();
+
 async function _cargarReportes() {
   console.log('[DEBUG] _cargarReportes fue llamada');
   try {
@@ -643,23 +673,16 @@ async function _verDetalleZona(zonaId, zonas) {
         </div>
 
         <!-- Valores recomendados según cultivo -->
-        <div style="
-          background:var(--bg-card); border:1px solid var(--border);
-          border-left:3px solid var(--accent-dim);
-          border-radius:6px; padding:12px;
-          font-size:12px; color:var(--text-secondary); line-height:1.8;
-        ">
+        <div style="...">
           <div style="font-weight:600; color:var(--text-primary); margin-bottom:4px;">
-            📋 Referencia para ${zona.crop_type}
+             Referencia para ${zona.crop_type}
           </div>
-          ${zona.crop_type === 'fresa' 
-            ? `Distancia entre surcos recomendada: <strong>0.8 - 1.0 m</strong><br>
-               Altitud de vuelo recomendada: <strong>3 - 4 metros</strong><br>
-               Velocidad de monitoreo: <strong>3 - 4 m/s</strong>`
-            : `Distancia entre surcos recomendada: <strong>1.2 - 1.6 m</strong><br>
-               Altitud de vuelo recomendada: <strong>6 - 8 metros</strong><br>
-               Velocidad de monitoreo: <strong>4 - 5 m/s</strong>`
-          }
+          ${(() => {
+            const ref = REFERENCIA_CULTIVO[zona.crop_type];
+            return ref ? `Distancia entre surcos recomendada: <strong>${ref.distancia_surcos[0]} - ${ref.distancia_surcos[1]} m</strong><br>
+               Altitud de vuelo recomendada: <strong>${ref.altitud_vuelo}</strong><br>
+               Velocidad de monitoreo: <strong>${ref.velocidad_monitoreo}</strong>` : 'Sin referencia disponible.';
+          })()}
         </div>
 
         <!-- Historial de vuelos -->
@@ -894,9 +917,12 @@ function _registrarEventos() {
   document.getElementById('btn-crear-zona').addEventListener('click', _crearZona);
   document.getElementById('zona-largo')?.addEventListener('input', _calcularHectareas);
   document.getElementById('zona-ancho')?.addEventListener('input', _calcularHectareas);
-
+  document.getElementById('zona-crop')?.addEventListener('change', _actualizarRecomendacionZona);
+  document.getElementById('zona-distancia-surcos')?.addEventListener('input', _validarDistanciaSurcos);
   // ── Usuarios ──────────────────────────────────────────────────────────────
   document.getElementById('btn-nuevo-usuario')?.addEventListener('click', () => {
     UsuariosModule.abrirModalCrear();
+  
+  
   });
 }
