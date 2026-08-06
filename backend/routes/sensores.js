@@ -26,43 +26,41 @@ router.post('/', async (req, res) => {
     } = req.body;
 
     let lectura = null;
+    let alertasGeneradas = [];
 
     if (vuelo_id) {
-  alertasGeneradas = await _generarAlertasSiCorresponde(vuelo_id, {
-    velocidad_viento, humedad_aire, temperatura, lluvia
-  });
-
-  const huboLluvia = alertasGeneradas.some(a => a.tipo === 'lluvia_detectada');
-
-  alertasGeneradas.forEach((alerta) => {
-    req.app.get('wss')?.clients.forEach((client) => {
-      if (client.readyState === 1) client.send(JSON.stringify({ tipo: 'alerta', data: alerta }));
-    });
-  });
-
-  // ── Para el demo: abortar de inmediato, sin esperar condición sostenida ──
-  if (huboLluvia) {
-    try {
-      await db.abortarVuelo(vuelo_id);
-      stream.desconectar();
-      req.app.get('wss')?.clients.forEach((client) => {
-        if (client.readyState === 1) {
-          client.send(JSON.stringify({ tipo: 'vuelo_abortado', data: { vuelo_id, razon: 'Lluvia detectada' } }));
-        }
+      alertasGeneradas = await _generarAlertasSiCorresponde(vuelo_id, {
+        velocidad_viento, humedad_aire, temperatura, lluvia
       });
-      console.log(`[Vuelos] Vuelo ${vuelo_id} abortado automáticamente por lluvia`);
-    } catch (errAbort) {
-      console.error('[Vuelos] Error al abortar por lluvia:', errAbort);
-    }
-  }
-}
 
-    // El caché en memoria para el precheck se actualiza siempre,
-    // haya o no vuelo — es justo el propósito de este caché.
+      alertasGeneradas.forEach((alerta) => {
+        req.app.get('wss')?.clients.forEach((client) => {
+          if (client.readyState === 1) client.send(JSON.stringify({ tipo: 'alerta', data: alerta }));
+        });
+      });
+
+      // ── Para el demo: abortar de inmediato, sin esperar condición sostenida ──
+      const huboLluvia = alertasGeneradas.some(a => a.tipo === 'lluvia_detectada');
+      if (huboLluvia) {
+        try {
+          await db.abortarVuelo(vuelo_id);
+          stream.desconectar();
+          req.app.get('wss')?.clients.forEach((client) => {
+            if (client.readyState === 1) {
+              client.send(JSON.stringify({ tipo: 'vuelo_abortado', data: { vuelo_id, razon: 'Lluvia detectada' } }));
+            }
+          });
+          console.log(`[Vuelos] Vuelo ${vuelo_id} abortado automáticamente por lluvia`);
+        } catch (errAbort) {
+          console.error('[Vuelos] Error al abortar por lluvia:', errAbort);
+        }
+      }
+    }
+
+    // El caché en memoria para el precheck se actualiza siempre, haya o no vuelo
     _ultimaLecturaGlobal = { velocidad_viento, humedad_aire, temperatura, lluvia };
 
-    // Emitir por WS siempre — el panel "Condiciones de Campo" del Monitor
-    // puede mostrar datos en vivo aunque no haya vuelo en curso.
+    // Emitir por WS siempre — el panel "Condiciones de Campo" puede mostrar datos en vivo
     req.app.get('wss')?.clients.forEach((client) => {
       if (client.readyState === 1) {
         client.send(JSON.stringify({
@@ -71,20 +69,6 @@ router.post('/', async (req, res) => {
         }));
       }
     });
-
-    let alertasGeneradas = [];
-    if (vuelo_id) {
-      alertasGeneradas = await _generarAlertasSiCorresponde(vuelo_id, {
-        velocidad_viento, humedad_aire, temperatura, lluvia
-      });
-      alertasGeneradas.forEach((alerta) => {
-        req.app.get('wss')?.clients.forEach((client) => {
-          if (client.readyState === 1) {
-            client.send(JSON.stringify({ tipo: 'alerta', data: alerta }));
-          }
-        });
-      });
-    }
 
     const condicionesSeguras = alertasGeneradas.length === 0;
     res.json({ ok: true, data: lectura, condicionesSeguras, alertas: alertasGeneradas });

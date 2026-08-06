@@ -5,8 +5,9 @@ const router   = express.Router();
 const { verificarToken, soloAdmin } = require('../middlewares/auth');
 const db       = require('../services/supabaseService');
 const stream   = require('../services/streamService');
-const { generarRecomendacion, analizarFrame } = require('../services/aiService');
 const { FLIGHT_STATES } = require('../config/constants');
+const { analizarFrame } = require('../services/aiService');
+const { evaluarEvolucionYRiesgo } = require('../services/agronomyService');
 
 
 // ── GET /vuelos — listar vuelos ───────────────────────────────────────────────
@@ -94,12 +95,42 @@ router.patch('/:id/finalizar', verificarToken, async (req, res) => {
     // Finalizar el vuelo
     const vuelo = await db.finalizarVuelo(vuelo_id, bateria_fin || 0);
 
-    // Obtener todas las detecciones del vuelo para generar reporte
+    // Obtener todas las detecciones del vuelo
     const detecciones = await db.obtenerDeteccionesPorVuelo(vuelo_id);
-
-    const total              = detecciones.length;
+    const total = detecciones.length;
     const porcentaje_afectado = total > 0 ? Math.min((total / 100) * 5, 100) : 0;
-    const recomendacion      = generarRecomendacion(detecciones, vuelo.crop_type);
+
+    // Enfermedad más frecuente detectada en este vuelo
+    let enfermedad_principal = null;
+    if (total > 0) {
+      const frecuencia = detecciones.reduce((acc, d) => {
+        acc[d.enfermedad] = (acc[d.enfermedad] || 0) + 1;
+        return acc;
+      }, {});
+      enfermedad_principal = Object.entries(frecuencia).sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    // Reporte anterior de la misma zona — para calcular tendencia
+    const { data: ultimoReporteZona } = await db.supabase
+      .from('reportes')
+      .select('*, vuelos!inner(zona_id)')
+      .eq('vuelos.zona_id', vuelo.zona_id)
+      .neq('vuelo_id', vuelo_id)
+      .order('generado_en', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    // Lecturas de sensores capturadas durante este vuelo
+    const lecturasSensores = await db.obtenerLecturasPorVuelo(vuelo_id);
+
+    // Motor agronómico: tendencia + fase MIP + alerta por sensor
+    const evaluacion = evaluarEvolucionYRiesgo(
+      { crop_type: vuelo.crop_type, porcentaje_afectado, enfermedad_principal },
+      ultimoReporteZona,
+      lecturasSensores || []
+    );
+
+    const recomendacion = `[${evaluacion.prescripcion.fase}]\n${evaluacion.prescripcion.diagnostico}\n• Químico: ${evaluacion.prescripcion.accion_quimica}\n• Biológico: ${evaluacion.prescripcion.accion_bio}\n• Alerta ESP32: ${evaluacion.prescripcion.alerta_sensor}`;
 
     // Generar reporte automático
     const reporte = await db.generarReporte({

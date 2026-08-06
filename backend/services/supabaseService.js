@@ -91,6 +91,15 @@ async function obtenerDeteccionesPorVuelo(vuelo_id) {
   return data;
 }
 
+async function obtenerLecturasPorVuelo(vuelo_id) {
+  const { data, error } = await supabase
+    .from('lecturas_sensores')
+    .select('*')
+    .eq('vuelo_id', vuelo_id)
+    .order('leido_en', { ascending: true });
+  if (error) throw error;
+  return data;
+}
 // ── Lecturas de sensores ──────────────────────────────────────────────────────
 async function guardarLecturaSensor({
     vuelo_id,
@@ -166,6 +175,7 @@ module.exports = {
   obtenerDeteccionesPorVuelo,
   guardarLecturaSensor,
   obtenerUltimaLectura,
+  obtenerLecturasPorVuelo,
   generarReporte,
   obtenerZonas,
 };

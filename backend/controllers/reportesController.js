@@ -36,7 +36,7 @@ async function crearReporteVuelo(vueloId) {
     const reporteTemp = {
       crop_type: vuelo.crop_type,
       porcentaje_afectado: porcentajeAfectado,
-      enfermedad_principal: detecciones?.[0]?.clase || 'Botrytis'
+    enfermedad_principal: detecciones?.[0]?.enfermedad || null  
     };
 
     const evaluacion = evaluarEvolucionYRiesgo(
