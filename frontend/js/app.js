@@ -18,6 +18,9 @@ const { createClient } = supabase;
 
 const SUPABASE_URL      = window.SUPABASE_URL;
 const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY;
+// ── Sonidos del Sistema ───────────────────────────────────────────────────────
+const audioBeep  = new Audio('sounds/beep.mp3');
+const audioAbort = new Audio('sounds/abort.mp3');
 
 const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window._supabaseClient = supabaseClient; // ── Estado global ─────────────────────────────────────────────────────────────
@@ -68,6 +71,14 @@ function _validarRequisitos(pass) {
   if (reqNum)  { reqNum.textContent  = (numero    ? ok : no) + 'Al menos un número';     reqNum.style.color  = numero    ? colorOk : colorNo; }
 
   return longitud && mayuscula && numero;
+}
+
+function reproducirSonido(audio) {
+  if (!audio) return;
+  audio.currentTime = 0; // Reiniciar audio si ya estaba sonando
+  audio.play().catch(error => {
+    console.warn("[Audio] El navegador bloqueó la reproducción automática hasta interactuar con la pantalla:", error);
+  });
 }
 
 
@@ -261,8 +272,9 @@ async function _iniciarVuelo() {
     const cond = await API.obtenerCondiciones();
 
     if (!cond.apto) {
-      const alarma = new Audio('/sounds/abort.mp3');
-      alarma.play().catch(() => {});
+      // 🔊 Reproduce abort.mp3 cuando las condiciones no sean aptas
+      reproducirSonido(audioAbort);
+      
       SensorPanel.manejarAlertaWS({
         tipo: 'viento_alto',
         mensaje: 'Vuelo abortado: ' + (cond.razones ? cond.razones.join(' ') : (cond.razon || 'condiciones no aptas')),
@@ -316,8 +328,8 @@ function _cuentaRegresiva(segundos) {
     el.style.display = 'flex';
     el.textContent = n;
 
-    const beep = new Audio('/sounds/beep.mp3');
-    beep.play().catch(() => {});
+    // 🔊 Reproduce beep.mp3 al iniciar el conteo/despegue
+    reproducirSonido(audioBeep);
 
     const interval = setInterval(() => {
       n--;
@@ -354,6 +366,9 @@ async function _abortarVuelo() {
   if (!STATE.vueloId) return;
 
   if (!confirm('⚠️ ¿Abortar el vuelo? Se perderán las detecciones no guardadas.')) return;
+
+  // 🔊 Reproduce abort.mp3 al presionar abortar
+  reproducirSonido(audioAbort);
 
   try {
     await API.abortarVuelo(STATE.vueloId);
@@ -426,6 +441,7 @@ function _manejarMensajeWS(mensaje) {
       // Respuesta al ping — la conexión está viva
       break;
     case 'vuelo_abortado':
+  reproducirSonido(audioAbort); // 🔊 Reproduce abort.mp3 si se aborta de forma remota
   Simulador.manejarAbortoRemoto(mensaje.data);
   break;
 
