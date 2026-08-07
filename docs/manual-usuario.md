@@ -182,7 +182,34 @@ Cada detección muestra algo como **"botrytis 89%"**:
 
 1. Haz clic en **◧ Reportes**
 2. Haz clic en **↻ Actualizar**
-3. Aparece una tarjeta por vuelo finalizado
+3. Aparece una tarjeta por zona, con el resultado del vuelo más reciente
+
+### Qué hacer ahora — lo primero que ves
+
+Cada tarjeta muestra de inmediato, sin necesidad de hacer clic en nada:
+
+- **"Qué hacer ahora"** — la acción recomendada, en lenguaje claro. Es lo primero y más grande de la tarjeta, porque es lo que necesitas para actuar rápido.
+- **Badge de tendencia** (junto al nombre de la zona) — 📉 Mejorando, 🚨 Empeorando, o ⚖️ Estabilizado, comparado contra el vuelo anterior de esa misma zona.
+- **Badge de urgencia** — cuánto tiempo tienes para actuar: "Actuar en menos de 24h", "Actuar en 48–72h", o "Monitoreo rutinario".
+
+### ¿Por qué? — el detalle técnico, si lo necesitas
+
+Debajo de la recomendación hay un enlace **"¿Por qué? →"**. Haz clic para desplegar:
+- La explicación agronómica de por qué se recomienda esa acción (qué patógeno se detectó y qué condición ambiental lo favorece)
+- La **confianza del modelo de IA** — qué tan seguro está el sistema de la detección (ej. "91%")
+
+No es obligatorio abrirlo — está pensado para el agrónomo que quiere entender el cultivo más a fondo, no solo aplicar la solución.
+
+### Los niveles de tratamiento (fases MIP)
+
+La recomendación siempre indica un nivel:
+
+| Nivel | Qué significa |
+|---|---|
+| **NIVEL 0 — Preventivo** | Sin enfermedad detectada. Solo mantenimiento rutinario. |
+| **NIVEL 1 — Primera detección / Evolución favorable** | Primer registro en la zona, o el tratamiento anterior está funcionando. |
+| **NIVEL 2 — Tratamiento de cura y rotación** | La afectación empeora o se mantiene igual — requiere acción de choque. |
+| **Requiere revisión manual** | El sistema detectó algo que no reconoce con un tratamiento definido — consulta a un agrónomo antes de actuar. |
 
 ### Entender el porcentaje de área afectada
 
@@ -192,18 +219,17 @@ Cada detección muestra algo como **"botrytis 89%"**:
 | 10% - 20% | Afectación media | Tratar las zonas identificadas |
 | Más de 20% | Afectación alta | Tratamiento inmediato |
 
-### Ver detalle completo
+### Ver el historial de vuelos
 
-Haz clic sobre cualquier tarjeta para ver:
-- Todas las enfermedades detectadas y su frecuencia
-- Condiciones ambientales promedio durante el vuelo
-- Recomendación completa de tratamiento
+Cada tarjeta tiene una sección **"Historial de Vuelos Anteriores"** — haz clic en **"Desplegar ▼"** para ver los vuelos previos de esa misma zona y comparar cómo ha evolucionado la afectación con el tiempo.
 
-### Marcar como revisado (solo admin)
+### Ver detalle de un vuelo anterior
 
-Cuando verificas el cultivo físicamente y aplicas el tratamiento, marca el reporte como **Revisado** desde el detalle del reporte.
+Haz clic sobre cualquier vuelo dentro del historial para ver:
+- Todas las enfermedades detectadas en ese vuelo específico
+- Porcentaje de afectación y número de detecciones
+- La recomendación que se dio en ese momento
 
----
 
 ## Gestionar zonas (Admin)
 
@@ -266,5 +292,5 @@ Brandon de Jesús Regalado Piña — Mecatrónica UTMa
 
 ---
 
-*Manual de Usuario — Agro Hawk v1.0*
-*Universidad Tecnológica Metropolitana de Aguascalientes — Junio 2026*
+*Manual de Usuario — Agro Hawk v2.0*
+*Universidad Tecnológica Metropolitana de Aguascalientes — Agosto 2026*

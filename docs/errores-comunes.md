@@ -496,3 +496,99 @@ const char* BACKEND_URL = "http://192.168.1.X:3000/api/sensores";
 #define SUELO_SECO   3500  // Valor en aire — calibrar con TEST
 #define SUELO_HUMEDO  500  // Valor en agua — calibrar con TEST
 ```
+
+---
+
+## Sesión — Reportes y motor agronómico
+
+---
+
+### `ReferenceError: Cannot access 'alertasGeneradas' before initialization`
+
+**Cuándo aparece:** Al recibir `POST /sensores` con un `vuelo_id` activo (no aparece durante el precheck, porque ahí `vuelo_id` llega vacío).
+
+**Causa:** La variable se usaba dentro de un bloque `if (vuelo_id) { ... }` **antes** de su declaración con `let` más abajo en la misma función. JavaScript tiene "temporal dead zone" — aunque el código esté en el mismo scope, acceder a una variable `let`/`const` antes de la línea donde se declara lanza error, sin importar que esté dentro de un `if` anterior.
+
+**Solución:** Declarar `let alertasGeneradas = []` una sola vez, al inicio del bloque `try`, antes de cualquier uso — y consolidar la lógica de generación de alertas + aborto por lluvia en un solo bloque `if (vuelo_id) { ... }`, sin repetirlo dos veces en la función.
+
+---
+
+### El `<details>` de "¿Por qué?" aparece duplicado con el mismo texto dos veces
+
+**Cuándo aparece:** En la tarjeta de reporte, después de agregar el bloque de confianza del modelo.
+
+**Causa:** Al insertar el nuevo contenido, quedaron dos etiquetas `<details>` anidadas una dentro de otra por un cierre de `<div>` mal colocado — el navegador "corrige" el HTML mal formado de forma impredecible, generando el bloque visualmente duplicado.
+
+**Solución:** Revisar que cada `<div>` de apertura tenga su cierre en el lugar correcto antes de anidar nuevos elementos — especialmente al copiar/pegar bloques de template literals grandes. Un solo `<details>` debe envolver tanto la razón (`diagnosticoDetallado.razon`) como la confianza del modelo, no uno dentro del otro.
+
+---
+
+### Una función definida en `app.js` funciona dentro de `reportModule.js` sin importarla
+
+**Cuándo aparece:** No genera error — funciona "por accidente".
+
+**Causa:** Como ambos archivos se cargan como `<script>` clásicos (no `type="module"`), cualquier `function` declarada en el nivel superior de un archivo se vuelve global (`window.nombreFuncion`). Una función escrita por error en `app.js` en lugar de dentro del IIFE de `reportModule.js` sigue siendo alcanzable desde ahí por la cadena de scopes hasta `window`.
+
+**Riesgo:** Si se reordenan los `<script>` en `index.html`, o se elimina `app.js`, la función deja de existir y el error aparece sin ninguna pista obvia de que la causa es la ubicación del archivo, no la lógica.
+
+**Solución:** Mantener cada función dentro del módulo (IIFE) al que pertenece lógicamente, aunque JS lo permita de otra forma. Revisar con `grep -n "function _nombreFuncion"` en qué archivo quedó declarada si algo "funciona pero no debería".
+
+---
+
+### `TypeError: ReportModule.mostrarReporteRapido is not a function`
+
+**Cuándo aparece:** Al finalizar un vuelo desde el dashboard.
+
+**Causa:** `app.js` llama a `ReportModule.mostrarReporteRapido(...)`, pero `reportModule.js` solo exporta `{ renderizarVista }` en su `return` — la función nunca se implementó.
+
+**Solución (rápida, usada en demo):** Quitar la llamada y redirigir directo a la vista de Reportes tras finalizar:
+```javascript
+async function _finalizarVuelo() {
+  ...
+  const resultado = await API.finalizarVuelo(STATE.vueloId);
+  _resetearEstadoVuelo();
+  _cambiarVista('reportes');
+  ...
+}
+```
+**Nota:** el `PATCH /vuelos/:id/finalizar` sí se ejecuta completo antes de esta línea — si aparece este error, el reporte probablemente ya se generó correctamente; solo falló el resumen visual.
+
+---
+
+### La recomendación no cambia según el tipo de enfermedad detectada
+
+**Cuándo aparece:** Todos los reportes muestran el mismo tratamiento (ej. fungicida) sin importar si la detección real fue un hongo o un insecto.
+
+**Causa:** `enfermedad_principal` se leía como `detecciones?.[0]?.clase`, pero la columna real en la tabla `detecciones` se llama `enfermedad`. El valor siempre llegaba `undefined`, y el sistema caía a un fallback fijo.
+
+**Solución:** Usar el nombre de columna correcto:
+```javascript
+enfermedad_principal: detecciones?.[0]?.enfermedad || null
+```
+**Lección:** verificar nombres de columna contra el schema real (`\d detecciones` en SQL, o el CREATE TABLE del README) en vez de asumir por el nombre que "suena lógico".
+
+---
+
+### Un `<select>` no dispara su función al cambiar de valor
+
+**Cuándo aparece:** El evento `change` sí se dispara (confirmado en consola), pero la función esperada nunca actualiza la vista.
+
+**Causa:** El `addEventListener` correspondiente estaba registrado en el bloque equivocado dentro de `_registrarEventos()` (pegado junto a un listener de otro botón sin relación), por lo que nunca se enganchó al elemento correcto.
+
+**Solución:** Agrupar los listeners de un mismo módulo juntos en `_registrarEventos()`, con su comentario de sección (`// ── Zonas ──`), y verificar con:
+```javascript
+document.getElementById('mi-select').addEventListener('change', () => console.log('disparó'));
+```
+en consola para confirmar si el evento llega antes de revisar la lógica interna de la función.
+
+---
+
+### La gráfica de tendencia (Canvas) se ve borrosa y/o estirada
+
+**Cuándo aparece:** En pantallas de alta densidad de píxeles (la mayoría de laptops modernas), con pocos puntos de datos (2-3 vuelos).
+
+**Causa doble:**
+1. El canvas no compensa `devicePixelRatio` — en pantallas HiDPI, un canvas de resolución 1:1 se ve difuminado.
+2. La línea del gráfico toca los bordes exactos del canvas (x=0 a x=ancho), exagerando la pendiente visual con pocos puntos.
+
+**Solución:** Escalar el canvas por `devicePixelRatio` con `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`, y agregar padding interno (`padX`, `padTop`, `padBottom`) para que la línea no toque los bordes del lienzo.

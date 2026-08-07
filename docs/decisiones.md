@@ -14,8 +14,9 @@
 4. [Base de datos](#base-de-datos)
 5. [Modelo de IA](#modelo-de-ia)
 6. [Hardware](#hardware)
-7. [Decisiones pendientes](#decisiones-pendientes)
-
+7. [Motor agronómico y reportes](#motor-agronómico-y-reportes)
+8. [Despliegue y red](#despliegue-y-red)
+9. [Decisiones pendientes](#decisiones-pendientes)
 ---
 
 ## Arquitectura general
@@ -272,7 +273,63 @@
 - La estación base puede medir continuamente — antes, durante y después del vuelo
 - Permite que el equipo de mecatrónica y nanotecnología trabajen en el hardware de forma independiente al dron
 
+
+## Motor agronómico y reportes
+
 ---
+
+### ¿Por qué priorizar la acción sobre el diagnóstico en la interfaz de Reportes?
+
+**Decisión:** La prescripción ("Qué hacer ahora") es lo primero y siempre visible en cada tarjeta de reporte; el diagnóstico de causa raíz y la confianza del modelo quedan colapsados detrás de un "¿Por qué?".
+
+**Alternativa descartada:** Mostrar primero el diagnóstico técnico (humedad, temperatura, causa raíz) y la recomendación al final, colapsada.
+
+**Razón:**
+- Feedback directo del profesor evaluador: el agricultor se comporta como un paciente en el doctor — le importa más la cura rápida que el diagnóstico detallado
+- No todos los agrónomos son iguales: unos solo quieren la solución, otros quieren entender el cultivo — la jerarquía de dos niveles (acción visible, razón a un clic) sirve a ambos sin duplicar la interfaz
+- Reduce el tiempo de decisión del agricultor en campo, que es justo el objetivo del sistema
+
+---
+
+### ¿Por qué un motor de reglas (`agronomyService.js`) en lugar de texto fijo por enfermedad?
+
+**Decisión:** `evaluarEvolucionYRiesgo()` calcula tendencia (mejorando/empeorando/estabilizado/nuevo) comparando el reporte actual contra el anterior de la misma zona, y cruza esa tendencia con un perfil de tratamiento específico por tipo de patógeno (`PERFIL_ENFERMEDAD`).
+
+**Alternativa descartada:** Diccionario simple de enfermedad → texto de recomendación fijo (`aiService.generarRecomendacion`), sin considerar tendencia ni sensores.
+
+**Razón:**
+- Un mismo diagnóstico requiere una respuesta distinta según si la plaga está empeorando (tratamiento de choque) o mejorando (mantenimiento preventivo) — un texto fijo no puede reflejar eso
+- Diferenciar por tipo de patógeno (hongo foliar, suelo vascular, insecto) evita errores agronómicos graves — por ejemplo, tratar una plaga de insecto (mosca blanca) con fungicida es incorrecto, y un sistema sin esta distinción lo haría
+- Cruzar con lecturas reales de sensores (humedad de suelo, temperatura) durante el vuelo hace que la alerta sea específica a las condiciones de esa zona ese día, no genérica
+
+---
+
+### ¿Por qué mantener `aiService.generarRecomendacion` sin eliminar, aunque ya no se use en el flujo principal?
+
+**Decisión:** El código de `generarRecomendacion` se queda en el repositorio sin borrar, aunque `routes/vuelos.js` ya no lo llama.
+
+**Razón:**
+- Sirve como fallback documentado si el motor agronómico nuevo falla en producción y se necesita revertir rápido antes de una demo
+- Es más simple de auditar/explicar si un jurado pregunta "¿qué pasa si el modelo de tendencia no tiene datos suficientes?"
+
+---
+
+## Despliegue y red
+
+---
+
+### ¿Por qué IP fija en la laptop del backend en lugar de DHCP?
+
+**Decisión:** Configurar una IP estática en la máquina que corre el backend, usando el hotspot que se usará el día del concurso.
+
+**Alternativa descartada:** Dejar la IP dinámica (DHCP) y actualizar el firmware del ESP32 cada vez que cambie.
+
+**Razón:**
+- El firmware del ESP32 tiene la IP del backend hardcodeada (`IP_BACKEND`) — con DHCP, cualquier reconexión de red podría cambiarla y romper la comunicación sin previo aviso, justo el día de la demo
+- Configurarla una sola vez antes del concurso elimina una fuente de fallos impredecibles en el momento de mayor presión
+
+---
+
 
 ## Decisiones pendientes
 
@@ -285,5 +342,5 @@ Estas decisiones aún no están tomadas — se documentarán cuando se implement
 
 ---
 
-*Última actualización: Junio 2026*
-*Autor: Diego Emanuel Guerrero Ramírez — UTMa Aguascalientes*
+*Última actualización: Agosto 2026*
+*Autor: Diego Emanuel Guerrero Ramírez — UTMA Aguascalientes*

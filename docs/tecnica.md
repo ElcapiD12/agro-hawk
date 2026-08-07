@@ -83,17 +83,18 @@ Cada capa puede fallar sin derribar las demás:
 
 ### Hardware
 
-| Componente | Cantidad | Para qué |
-|---|---|---|
-| Dron Ourlife M10 | 1 | Vuelo y cámara principal |
-| ESP32 DevKit V1 | 1 | Base de control |
-| ESP32-CAM | 1 | Cámara alternativa (plan B) |
-| Sensor DHT22 | 1 | Temperatura y humedad del aire |
-| Sensor FC-28 | 1 | Humedad del suelo |
-| Sensor YL-83 | 1 | Detección de lluvia |
-| Anemómetro básico | 1 | Velocidad del viento |
-
----
+| Componente | Cantidad | Para qué | Estado |
+|---|---|---|---|
+| Dron Ourlife M10 | 1 | Vuelo y cámara principal | ✅ Adquirido |
+| ESP32 DevKit V1 | 1 | Base de control | ✅ Adquirido |
+| Sensor DHT11 | 1 | Temperatura y humedad del aire | ✅ Adquirido |
+| Sensor YL-38 | 1 | Humedad del suelo | ✅ Adquirido |
+| Sensor MH Rain | 1 | Detección de lluvia | ✅ Adquirido |
+| GY-68 (BMP085) | 1 | Presión atmosférica + respaldo de temperatura | ✅ Adquirido |
+| GY-273 (HMC5883L) | 1 | Orientación/brújula | ✅ Adquirido |
+| ESP32-CAM | 1 | Cámara alternativa (plan B) | ⏳ Pendiente |
+| Anemómetro | 1 | Velocidad del viento | ⏳ Pendiente — el sistema envía `velocidad_viento: 0` fijo mientras tanto |
+| GPS NEO-M8N | 1 | Georreferenciación (Fase 2) | ⏳ Pendiente |
 
 ## Instalación
 
@@ -218,23 +219,25 @@ http://localhost:5500  →  Pantalla de login de Agro Hawk
 ## Estructura del código
 
 ```
-agro-hawk/
 ├── backend/
 │   ├── config/
-│   │   └── constants.js       # Todas las constantes del sistema
-│   │                          # Si necesitas cambiar un límite o URL, busca aquí
+│   │   └── constants.js
+│   ├── controllers/
+│   │   └── reportesController.js  # Generación de reporte (ruta alterna, no usada en el flujo principal)
 │   ├── middlewares/
-│   │   └── auth.js            # Verifica JWT en cada request protegido
-│   ├── routes/                # Cada archivo = un recurso de la API
-│   │   ├── vuelos.js          # POST / GET / PATCH vuelos
-│   │   ├── sensores.js        # POST lecturas del ESP32
+│   │   └── auth.js
+│   ├── routes/
+│   │   ├── vuelos.js          # POST / GET / PATCH vuelos — conecta el motor agronómico al finalizar
+│   │   ├── sensores.js        # POST lecturas, precheck de condiciones, polling de vuelo activo
 │   │   ├── reportes.js        # GET reportes, PATCH revisar
-│   │   └── zonas.js           # GET / POST zonas
-│   ├── services/              # Lógica de negocio separada de las rutas
+│   │   ├── zonas.js           # GET / POST zonas
+│   │   └── alertas.js         # Alertas ambientales (viento, humedad, temperatura, lluvia)
+│   ├── services/
 │   │   ├── supabaseService.js # Único punto de acceso a la DB
 │   │   ├── streamService.js   # Captura y parseo del stream MJPEG
-│   │   └── aiService.js       # Comunicación con Flask/YOLOv8
-│   └── server.js              # Express + WebSocket, punto de entrada
+│   │   ├── aiService.js       # Comunicación con Flask/YOLOv8
+│   │   └── agronomyService.js # Motor de prescripción MIP: tendencia + perfil por enfermedad + sensores
+│   └── server.js
 │
 ├── frontend/
 │   ├── css/
@@ -246,7 +249,7 @@ agro-hawk/
 │   │   ├── videoFeed.js       # Frames base64 → <img>
 │   │   ├── sensorPanel.js     # Actualiza valores + alertas de color
 │   │   ├── detectionOverlay.js# Canvas sobre el video, requestAnimationFrame
-│   │   └── reportModule.js    # Lista + modal + toast de reportes
+│   │   └── reportModule.js    # Tarjeta por zona: acción primero, causa raíz y confianza colapsables
 │   └── index.html             # CDN Supabase aquí, variables de config aquí
 │
 ├── ai-model/
@@ -264,6 +267,9 @@ agro-hawk/
     ├── decisiones.md          # Por qué elegimos cada tecnología
     ├── errores-comunes.md     # Problemas frecuentes y soluciones
     └── manual-usuario.md      # Guía para el agricultor
+
+    
+| Motor agronómico con tendencia + fases MIP | Recomendación fija por enfermedad | Un mismo diagnóstico requiere respuesta distinta según si empeora o mejora; tratamiento correcto según tipo de patógeno (hongo/insecto/suelo) |
 ```
 
 ---
@@ -339,6 +345,8 @@ x-sensor-key: <SENSOR_API_KEY del .env>
 | GET | `/api/zonas` | JWT | Listar zonas |
 | POST | `/api/zonas` | JWT + Admin | Crear zona |
 | GET | `/api/zonas/:id/historial` | JWT | Historial de vuelos |
+| GET | `/api/sensores/vuelo-activo` | API Key | ESP32 consulta si hay vuelo activo (polling cada 4s) |
+| GET | `/api/sensores/condiciones` | JWT | Precheck de condiciones de vuelo antes de despegar |
 
 ---
 
@@ -429,27 +437,27 @@ python train.py
 
 | Pin | Sensor | Tipo de señal |
 |---|---|---|
-| GPIO 4 | DHT22 | Digital |
-| GPIO 34 | FC-28 (humedad suelo) | Analógico |
-| GPIO 35 | YL-83 (lluvia) | Analógico |
-| GPIO 32 | Anemómetro | Interrupción digital |
+| GPIO 4 | DHT11 | Digital |
+| GPIO 34 | YL-38 (humedad suelo) | Analógico |
+| GPIO 35 | MH Rain (lluvia) | Analógico |
+| I2C 21/22 | GY-68 (BMP085) — presión | I2C |
+| I2C 21/22 | GY-273 (HMC5883L) — brújula | I2C |
+
+> El anemómetro está pendiente de adquisición — no tiene pin asignado todavía. El campo `velocidad_viento` se envía fijo en `0` mientras tanto.
 
 ### Configurar el ESP32
 
-1. Abrir `hardware/base-station/main.ino` en Arduino IDE
-2. Instalar librerías: `DHT sensor library` (Adafruit) y `ArduinoJson`
-3. Cambiar las credenciales WiFi:
+1. Abrir el `.ino` de la base de control en Arduino IDE
+2. Instalar librerías: `DHT sensor library` (Adafruit), `Adafruit Unified Sensor`, `Adafruit BMP085 Unified`, `Adafruit HMC5883 Unified`, `ArduinoJson`
+3. Cambiar las credenciales WiFi y la IP del backend:
 ```cpp
 const char* WIFI_SSID     = "TU_RED_WIFI";
 const char* WIFI_PASSWORD = "TU_PASSWORD";
-const char* BACKEND_URL   = "http://192.168.x.x:3000/api/sensores";
+const char* IP_BACKEND    = "192.168.x.x"; // IP fija de la laptop del backend
 ```
-4. Asignar el `vuelo_id` activo por Serial:
-```
-VUELO:uuid-del-vuelo-activo
-```
-
----
+4. **No se requiere asignar el `vuelo_id` manualmente.** El firmware lo detecta solo: cada 4 segundos consulta `GET /api/sensores/vuelo-activo` y se sincroniza automáticamente con el vuelo activo en la base de datos, sin intervención del operador.
+5. El envío de lecturas ocurre cada 5 segundos, con o sin vuelo activo — esto es necesario para que el precheck de condiciones de vuelo (`GET /api/sensores/condiciones`) tenga datos frescos antes de despegar.
+6. Chequeo de lluvia independiente cada 250ms, con alerta y aborto automático de vuelo si se detecta lluvia mientras hay un vuelo en curso.
 
 ## Decisiones de diseño
 
