@@ -282,6 +282,19 @@ Tomate        Mosca blanca            Alta temperatura en invernadero
 | **Agrónomo** | Ver vuelos y reportes de su zona asignada, iniciar/finalizar vuelos |
 
 ---
+## 🔧 Estado del Hardware
+
+**Sensores instalados y funcionando:**
+- DHT11 — temperatura y humedad del aire
+- YL-38 — humedad de suelo (analógico)
+- MH Rain — detección de lluvia, con alerta inmediata y aborto automático de vuelo
+- GY-68 (BMP085) — presión atmosférica, además como respaldo de temperatura si el DHT11 falla
+- GY-273 (HMC5883L) — orientación/brújula, con filtro EMA para suavizar lecturas
+
+**Pendientes de adquisición:**
+- Anemómetro — el precheck de condiciones de vuelo y las lecturas de sensores envían `velocidad_viento: 0` de forma fija mientras no se instale; el sistema está preparado para integrarlo sin cambios de arquitectura, solo agregar la lectura del sensor real en el firmware.
+- ESP32-CAM — el streaming de video usa el dron Ourlife M10 como fuente primaria; el ESP32-CAM está contemplado como plan B / expansión futura.
+- GPS NEO-M8N — para georreferenciación de detecciones y mapa de calor (ver Roadmap Fase 2).
 
 ## invernadero🔮 Roadmap — Fase 2
 
